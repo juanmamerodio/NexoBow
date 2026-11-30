@@ -4,7 +4,7 @@
 
 **Blocked by:** 18 (Validación de Demo, Auditoría de Rendimiento JS y Tag Git Inmutable)
 
-**Status:** ready-for-agent
+**Status:** superseded (absorbido por skill `rea-template` y Tickets #20–#28; auditado 2026-11-30)
 
 - [ ] `web/src/config.ts` actualiza la entrada del catálogo para el rubro generado (`active: true`, `demoUrl: https://preview.nexobow.site/demo-{rubro}/`).
 - [ ] El build de `web/` (`npm run build`) compila con 0 errores y mantiene 0 scripts en cliente.

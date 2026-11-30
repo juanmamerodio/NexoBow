@@ -4,7 +4,7 @@
 
 **Blocked by:** 17 (Andamiaje Automatizado de Templates REA)
 
-**Status:** ready-for-agent
+**Status:** superseded (absorbido por skill `rea-template` y Tickets #20–#28; auditado 2026-11-30)
 
 - [ ] Genera automáticamente la ficha sintética `clients/demo-{rubro}.md` con datos verosímiles en voseo argentino.
 - [ ] Ejecuta `npm run build-site clients/demo-{rubro}.md` produciendo `sites/demo-{rubro}/dist/` sin errores de compilación Astro.

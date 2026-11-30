@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] El sincronizador de Sheets utiliza el rango `B11:S1000` / `B11` por defecto y exporta `buildCorrelativeSlug()`.
-- [ ] El generador de fichas inyecta `sheet_id`, `lead_status`, `created_at`, `last_activity_at` y `expires_at` (+7 días) en la ficha generada.
-- [ ] Pruebas unitarias de sincronización y slugs correlativos pasan al 100%.
+- [x] El sincronizador de Sheets utiliza el rango `B11:S1000` / `B11` por defecto y exporta `buildCorrelativeSlug()`.
+- [x] El generador de fichas inyecta `sheet_id`, `lead_status`, `created_at`, `last_activity_at` y `expires_at` (+7 días) en la ficha generada.
+- [x] Pruebas unitarias de sincronización y slugs correlativos pasan al 100%.

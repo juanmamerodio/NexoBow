@@ -4,7 +4,7 @@
 
 **Blocked by:** 16 (Inspector REA y Extractor Estético)
 
-**Status:** ready-for-agent
+**Status:** superseded (absorbido por skill `rea-template` y Tickets #20–#28; auditado 2026-11-30)
 
 - [ ] Se crea la estructura completa en `templates/{rubro}/` con `src/site.json`, componentes Astro, layout y `package.json`.
 - [ ] `templates/{rubro}/src/site.json` respeta exactamente el esquema que consumen `build-client-site.mjs` y `generate-client-fiche.mjs` (`tema` + `content`).

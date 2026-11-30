@@ -4,8 +4,8 @@
 
 **Blocked by:** 05: Alineación Google Sheets a Columna B (B11:S1000) y Correlatividad de Slugs (T-SYS-01)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] El evaluador de ciclo de vida detecta leads renovados, leads en alerta (días 5–6) y leads expirados (`>=7 días` o `"Descartado"`), protegiendo siempre `_ficha-template.md` y `demo-*`.
-- [ ] El analizador de mejora continua calcula tasas de contacto, respuesta, reuniones y recomendaciones por nicho desde los datos del Sheet.
-- [ ] Suite de pruebas de ciclo de vida y mejora continua pasa al 100%.
+- [x] El evaluador de ciclo de vida detecta leads renovados, leads en alerta (días 5–6) y leads expirados (`>=7 días` o `"Descartado"`), protegiendo siempre `_ficha-template.md` y `demo-*`.
+- [x] El analizador de mejora continua calcula tasas de contacto, respuesta, reuniones y recomendaciones por nicho desde los datos del Sheet.
+- [x] Suite de pruebas de ciclo de vida y mejora continua pasa al 100%.

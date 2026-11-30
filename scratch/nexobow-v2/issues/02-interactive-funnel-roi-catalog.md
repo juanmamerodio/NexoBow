@@ -4,8 +4,8 @@
 
 **Blocked by:** 01: Fundación Soft-Obsidian, Configuración Central y Hero Tracer Bullet (T-WEB-01)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Comparativa Antes/Después contrasta los dolores reales de WhatsApp manual contra el embudo automatizado NexoBow.
-- [ ] Embudo interactivo y Calculadora de ROI funcionan de forma 100% interactiva usando `<input type="radio">` y CSS puro (`0 bytes` de JS cliente).
-- [ ] Catálogo de Templates exhibe los 10 estilos exclusivos por rubro dejando claro que ningún prestador comparte diseño clónico.
+- [x] Comparativa Antes/Después contrasta los dolores reales de WhatsApp manual contra el embudo automatizado NexoBow.
+- [x] Embudo interactivo y Calculadora de ROI funcionan de forma 100% interactiva usando `<input type="radio">` y CSS puro (`0 bytes` de JS cliente).
+- [x] Catálogo de Templates exhibe los 10 estilos exclusivos por rubro dejando claro que ningún prestador comparte diseño clónico.

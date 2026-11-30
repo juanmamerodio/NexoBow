@@ -1,4 +1,4 @@
-# 🗺️ NexoBow System — Master RouteMap v4.0 & Estrategia de Escala ($0 a +$100,000 USD/mes)
+# 🗺️ NexoBow System — Master RouteMap v4.0 (rev. 2026-11-30) & Estrategia de Escala ($0 a +$100,000 USD/mes)
 
 > **Misión Core:** Devolverle al **prestador** de salud, estudios jurídicos y servicios profesionales **+10 horas libres por semana** y reducir de raíz el ausentismo de turnos, transformando las consultas dispersas de Google Maps, Instagram y WhatsApp en **consultorías agendadas y concretadas** mediante **embudos** "Bow" (su **landing** estática de carga `<0.8s`, posicionamiento AEO en buscadores e inteligencias artificiales y **turno automatizado** 24/7 con confirmación preventiva).
 >
@@ -97,7 +97,7 @@ Toda comunicación humana, prompt de agente, **ficha de cliente** y script del r
 
 ```text
 [FASE 1 / GATE 0: COMPLETADO (#50-#57 · $0 fijo)]
-   └──► [FASE 2 / GATE 1: Frente I (#58-#62: Tier 1 $0 + Blueprint VPS Offline 1 Comando)]
+   └──► [FASE 2 / GATE 1: Frente I COMPLETADO (#58-#62) + Frente J (#63-#69 · $0 fijo)]
            └──► [FASE 3 / GATE 2: Out of Scope actual (Hermes, Obsidian Sync, Treg.to, Arbitraje)]
                    └──► [FASE 4: Ads + Activos Digitales ($60k-$100k+/mes)]
 ```
@@ -120,15 +120,31 @@ Toda comunicación humana, prompt de agente, **ficha de cliente** y script del r
 - [x] **Bloque 1 · Ticket #58 — AEO (`scripts/aeo-optimizer.mjs`), `--mode preview|production` en `build-client-site.mjs`, `web/public/llms.txt` (`0 JS`) y `routemap.md` v4.0:**
   * Modo productivo limpio sobre dominio propio: remueve el HUD `20%` únicamente en la copia efímera `sites/{slug}/src/pages/index.astro`, compila `--base /`, omite `/api/ping`, inyecta `JSON-LD` específico por especialidad (`Dentist`, `MedicalClinic`, `Physician`/`MedicalBusiness`, `LegalService`, `ProfessionalService` + `FAQPage`), `<link rel="canonical">`, `index, follow`, `dist/llms.txt` y `dist/robots.txt`, sin modificar `/templates/*/` ni pisar `dist-previews/`.
   * Publicación de `web/public/llms.txt` en `nexobow.site` manteniendo `0` bytes de JS de negocio.
-- [ ] **Bloque 1 · Ticket #59 — Motor de Reseñas 5★ (`scripts/review-booster.mjs`), Supabase (`active_clients`, `autonomous_events`, 8 tablas) & `/admin/clients` (Entrega 72h):**
+- [x] **Bloque 1 · Ticket #59 — Motor de Reseñas 5★ (`scripts/review-booster.mjs`), Supabase (`active_clients`, `autonomous_events`, 8 tablas) & `/admin/clients` (Entrega 72h):**
   * Enlace directo `writereview?placeid=...`, QR SVG offline imprimible para consultorio y mensaje respetuoso en voseo +40 en 1 clic desde `/admin/clients`, reutilizable en `n8n` post-consultoría.
   * Promoción en 1 clic desde `/admin/crm`, cálculo automático de `72h` hábiles de entrega, prueba de `30d`, renovación Año 1 (`365d`), checklist de 6 hitos y alertas `<24h` / `<=5d` en el Cockpit.
-- [ ] **Bloque 2 · Ticket #60 — Blueprint IaC Zero-Trust Gate 1 (`infra/autonomous/`, Postgres 16 SQL, `scripts/activate-autonomous.mjs --dry-run` y `docs/gate1-vps-activation.md`):**
+- [x] **Bloque 2 · Ticket #60 — Blueprint IaC Zero-Trust Gate 1 (`infra/autonomous/`, Postgres 16 SQL, `scripts/activate-autonomous.mjs --dry-run` y `docs/gate1-vps-activation.md`):**
   * Compose Zero-Trust (`n8n 2.0` + `Postgres 16` + `Redis 7` en red `data-tier` `internal: true`, sin `docker.sock`, con `no-new-privileges:true` y puente opcional `cloudflared`), esquema SQL transaccional (`appointments`, `waitlist_entries`, `reminder_dispatches`, `conversation_state`) y preflight en 1 comando (`$0` gasto fijo hasta ejecutar `--apply` en VPS real).
-- [ ] **Bloque 2 · Ticket #61 — Seams Puros `NexoBow Autonomous` (`waba-webhook.mjs`, `appointment-reminders.mjs`) & 3 Workflows `n8n` JSON (`workflows/n8n/`):**
+- [x] **Bloque 2 · Ticket #61 — Seams Puros `NexoBow Autonomous` (`waba-webhook.mjs`, `appointment-reminders.mjs`) & 3 Workflows `n8n` JSON (`workflows/n8n/`):**
   * Verificación Meta Cloud API (`GET` challenge + HMAC-SHA256 en tiempo constante), debounce Redis (`8–12s`), clasificador determinista `IntentClassifier` (`$0` con hook enchufable y derivación humana obligatoria ante urgencias clínicas), recordatorios `24h`/`2h` idempotentes, lista de espera FIFO bajo Ley 25.326 y workflows `01-waba-receptionist.json`, `02-reminders-waitlist.json`, `03-review-booster.json`.
-- [ ] **Bloque 2 · Ticket #62 — Puente Edge `/api/v1/autonomous/ingest` (Sin PII), Panel Gate 1 en `/admin/settings` & Auditoría E2E:**
+- [x] **Bloque 2 · Ticket #62 — Puente Edge `/api/v1/autonomous/ingest` (Sin PII), Panel Gate 1 en `/admin/settings` & Auditoría E2E:**
   * Autenticación `X-Autonomous-Key` en tiempo constante (falla cerrada en producción), rechazo `400` ante cualquier campo personal de **paciente**, estado `"Preparado (Gate 0 · $0 VPS)"` → `"Operativo"` en `/admin/settings`, ampliación de `tests/copy-humanization.test.mjs`, verificación `wrangler pages functions build` y dictamen `/audit-code`.
+
+#### 🔵 Frente J — Operación Continua Post-Escuela, Mejora Continua Supabase, Higiene Legal/TDD & Velocidad (`#63`–`#69` · Costo Fijo `$0`)
+> Habilitado al pasar del ritmo escolar al **Modo Continuo Full-Time (2026-11-30)**. Prioriza convertir los primeros **setups** Tier 1 mientras sanea datos, legalidad y velocidad de ingeniería sin sumar gasto fijo.
+
+- [ ] **Ticket #63 (`P0`):** Migración de `continuous-improvement.mjs` y `lead-lifecycle.mjs` hacia Supabase (`leads`, `active_clients`, `autonomous_events`, telemetría `/api/ping` y `Cubeta A/B`) + purga/higiene TTL de los 29 leads vencidos (`2026-11-18`).
+- [ ] **Ticket #64 (`P0`):** Preflight productivo (`check-prod-readiness.mjs`) sobre `.env`/Cloudflare Secrets/Supabase `henpyuwguwvflhgbxmvn` + creación de `demo-nutricionista` y unificación de `web/src/config.ts` y Google Business Profile.
+- [ ] **Ticket #65 (`P1`):** Nuevo preset **Modo Continuo Full-Time** en `/admin/calendar` (`FULLTIME_GROWTH_PRESET`) y metas diarias operativas en el Cockpit.
+- [ ] **Ticket #66 (`P1`):** Blindaje legal en `/terminos/` y `/privacidad/`: CUIT/ARCA, **Transferencia Internacional Art. 12 Ley 25.326** (subprocesadores), **Anexo DPA Art. 25** y cláusula de **No-Diagnóstico / derivación `107`/`911`** para Tier 2.
+- [ ] **Ticket #67 (`P1`):** Aceleración de `npm test` (`~9m` → `<60s` con helper único de `web/dist`), desacoplamiento de aserciones regex, `npm run test:templates` (20 tests hoy aislados) y CI en GitHub Actions.
+- [ ] **Ticket #68 (`P2`):** `React.lazy()` + `manualChunks` en `/admin` para eliminar el warning `>500 kB` (`AdminApp.js 607 kB`) conservando `0 JS` de negocio en rutas públicas.
+- [ ] **Ticket #69 (`P2`):** Prueba social Salud/Legales +40, medios de pago ARS (Transferencia, MercadoPago, Factura C) y onboarding diagramático en 10 minutos sobre `web/`.
+
+**Actualización Tecnológica Aplicada (Nov 2026):**
+- **Agentes & Desarrollo:** Antigravity CLI `1.5.20` / Desktop `2.36.0` con **Gemini 4 Hydrogen** (ejecución veloz) y **Gemini 4 Neon** (orquestación y análisis).
+- **Motor Gate 1 (`NexoBow Autonomous`):** **Meta Cloud API Embedded Signup + Coexistence** (onboarding sin fricción conservando la app en el celular del consultorio) y **`n8n 2.0` Draft/Publish + Task Runners** (aislamiento de ejecuciones).
+- **AEO 2.0:** Evolución hacia `<link rel="alternate" type="text/plain" href="/llms.txt">` y `/llms-full.txt` en `web/` y clones productivos. *(Cloudflare Agents SDK y ElevenAgents `eleven_v4` telefónico permanecen reservados para Gate 2 / Tier 3).*
 - **Meta Financiera Gate 1:** Cobrar **1–3 Setups Tier 1 (`~$500–$1.000 USD`)** para fondear VPS + activar el motor hacia **10–50 prestadores en abono Tier 2 (`$5,000 – $25,000 USD/mes`)**.
 
 ---

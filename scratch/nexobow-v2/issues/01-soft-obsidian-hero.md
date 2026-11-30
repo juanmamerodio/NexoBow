@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Paleta Soft-Obsidian definida en `@theme` y aplicada en el layout sin rastro del neón `#DB1FFF`.
-- [ ] Configuración central expone precios psicológicos (`$189.999 ARS` y `$12.259 ARS finales/mes`), planes, bonos, catálogo de 10 templates y links a AfterBow y CV del fundador.
-- [ ] Header y Hero renderizan la promesa Hormozi y el mockup 3D CSS del flujo (`Maps/IG → Landing → WhatsApp → Turno`).
+- [x] Paleta Soft-Obsidian definida en `@theme` y aplicada en el layout sin rastro del neón `#DB1FFF`.
+- [x] Configuración central expone precios psicológicos (`$189.999 ARS` y `$12.259 ARS finales/mes`), planes, bonos, catálogo de 10 templates y links a AfterBow y CV del fundador.
+- [x] Header y Hero renderizan la promesa Hormozi y el mockup 3D CSS del flujo (`Maps/IG → Landing → WhatsApp → Turno`).

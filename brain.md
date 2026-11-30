@@ -159,21 +159,29 @@ agency-factory/
    * *Efecto*: La IA aprueba su propio código por sesgo de confirmación y falta de atención.
    * *Solución*: Iniciar una sesión limpia o lanzar un subagente dedicado únicamente a auditar (`audit-code`).
 
+4. **Hallazgos `/retro` & Reglas de Entorno (2026-11-30)**:
+   * **Higiene de Bitácora:** `brain.md` conserva arquitectura y decisiones vivas; el registro cronológico breve (≤4 líneas por hito) va únicamente en `memory.md` sin duplicar bloques completos entre ambos archivos.
+   * **Velocidad TDD & CI (`Ticket #67`):** Consolidar el build de `web/dist` en un helper memoizado (`tests/helpers/web-dist.mjs`), compartir `nexobow-web-dist.lock` con `audit-site.mjs`, centralizar guardias de humanización, sumar `npm run test:templates` y habilitar `.github/workflows/ci.yml`.
+   * **Aislamiento de Bundle `/admin` (`Ticket #68`):** Usar `React.lazy()` + `manualChunks` para bajar `AdminApp.js` (`607 KB`) debajo de `500 KB` sin afectar `0 JS` en rutas públicas.
+   * **Mejora Continua Real (`Ticket #63`):** Conectar `continuous-improvement.mjs` y `lead-lifecycle.mjs` a Supabase (`public.leads`, `active_clients`, `autonomous_events`, `/api/ping`) en vez de depender del fallback a Sheets legacy.
+   * **Consolidación de Skills:** Evitar duplicación entre skills hermanas (`grill-me`/`grilling`, `implement`/`implement-spec`, `ask-matt`/`flow-advisor`) manteniendo un único SOP canónico por flujo.
+
 ---
 
 ## 7. Filosofía de Negocio y Presupuesto (< 10 USD/mes)
 
-NexoBow se optimiza para **Costo Cero de Infraestructura**:
-* **Antigravity (Google AI Pro)**: Uso de **Gemini 3.8 Flash** para creación de código frontend, análisis visual y generación rápida de componentes.
-* **OpenCode + OpenRouter**: Uso de créditos de \$10/mes para modelos de razonamiento y refactors pesados (**DeepSeek V4 Flash / GLM / Kimi**).
-* **n8n Self-Hosted / Local**: Orquestación determinista de webhooks y WhatsApp sin pagar plataformas SaaS caras.
-* **Supabase Free Tier**: Base de datos Postgres y autenticación para la ingesta de leads.
+NexoBow opera bajo **Gate `$0` gasto fijo** hasta facturar los primeros Setups Tier 1:
+* **Antigravity (Google AI Pro — CLI `1.5.20` / Desktop `2.36.0`):** **Gemini 4 Hydrogen** para generación veloz de componentes/diffs y **Gemini 4 Neon** para orquestación, arquitectura y revisión compleja *(rotación oficial de modelos 30 Nov 2026)*.
+* **Infraestructura Gate 0 (`$0/mes`):** Cloudflare Pages + Edge Functions (`web/functions/api/`), Supabase Free Tier (8 tablas con RLS estricto), Zoho Mail SMTP + Resend Free Tier, Google Maps / Serper y ElevenLabs Starter.
+* **Motor Gate 1 (activable en 1 comando tras cobrar Tier 1/2):** VPS Hetzner Zero-Trust con `n8n 2.0` (Draft/Publish & Task Runners), `Postgres 16` + `Redis 7` en `data-tier` interna y **Meta Cloud API Oficial (WABA Embedded Signup + Coexistence)**.
+* **OpenCode + OpenRouter (opcional):** Créditos acotados para tareas auxiliares offline.
 
-*NexoBow no vende tecnología; vende la eliminación del caos operativo de sus clientes.*
+*NexoBow no vende tecnología; vende horas libres, menos ausencias y presencia confiable en Maps, buscadores e IA.*
 
 ---
 
 ## 8. Memoria de Sesión (Operativa)
+> *Política `/retro` (desde 2026-11-30):* La bitácora detallada por hito vive únicamente en `memory.md` (≤4 líneas por sesión). `brain.md` registra solo hitos de impacto arquitectónico.
 
 ### 2026-10-14 — T01 reejecutado: template `nutricionista` con estilo Delta Cafés
 - Usuario definió la dirección estética de los templates: **deltacafes.com** como objetivo de diseño (ingeniería inversa vía REA sobre HTML/CSS del sitio: paleta rojo `#e70025`/espresso `#35221a`/crema `#fcf3ed`/tan `#e3c1ad`, serif display `delta-season` → **Fraunces**, sans `trade-gothic` → **Archivo**, marquee strip, itálicas serif, números 01/02/03, botones pill con flecha). Resuelve ERROR-001/002.
@@ -414,6 +422,9 @@ NexoBow se optimiza para **Costo Cero de Infraestructura**:
   - **Puente Edge Endurecido (`web/functions/api/v1/autonomous/ingest.ts`):** `onRequestPost` y `onRequestOptions` con `0` imports `node:*` y `0` referencias/fallback a `PUBLIC_SUPABASE_ANON_KEY`. Falla cerrada HTTP `503` (`Cache-Control: no-store`) si falta `AUTONOMOUS_INGEST_KEY`, autenticación `X-Autonomous-Key` mediante digest `SHA-256` Web Crypto + `constantTimeEqual` de `web/src/lib/unsubscribe-token.ts` (`401`/`403`), límite `<= 4 KB` (`413`), escaneo recursivo anti-PII Ley 25.326 (`findForbiddenPiiKey` sobre raíz, subobjetos y arreglos → `400`), validación estricta de `client_slug`, enum `public.autonomous_event_type`, `count_delta` (`0..10000`), `period_date` (`YYYY-MM-DD`) e inserción en `public.autonomous_events` exclusivamente con `SUPABASE_SERVICE_ROLE_KEY`.
   - **Salud Gate 1 en Admin (`web/src/lib/settings.ts`, `SettingsView.tsx`, `.env.example`):** Exportado `resolveGate1EngineStatus({ events, envConfigured, now })` (`"Preparado (Gate 0 · $0 VPS)"` → `"Operativo"` → `"Requiere revisión"`), manteniendo intactas `ADMIN_DATABASE_TABLES` (`8` tablas) y `getEnvironmentDiagnostics` (`4` ítems). Panel **"Motor Gate 1 (NexoBow Autonomous)"** integrado en `SettingsView.tsx` bajo Verdad Única `{ data, isOffline }` sin exponer credenciales ni datos de pacientes; `AUTONOMOUS_INGEST_KEY` documentada en `.env.example` como *"clave privada compartida"*.
   - **Cierre Integral del Frente I (`#58`–`#62`):** Ampliado `tests/copy-humanization.test.mjs` (`.yml`, `.yaml`, `.sql`, `.example`, `.md`, `.txt` en `web/functions/`, `infra/`, `workflows/`, `docs/gate1-vps-activation.md`, `web/public/llms.txt`, `routemap.md` y `.env.example` conservando `nexobow-web-dist.lock`). Verificados `tests/autonomous-ingest-e2e.test.mjs` + `tests/copy-humanization.test.mjs` (`13/13`), `npm test` completo (**215/215 verdes**), `npm --prefix web run build` (`14` páginas, `web/dist/llms.txt` `3800` B) + `audit-site.mjs web` (`0 KB` JS de negocio en las 5 rutas públicas), `wrangler pages functions build` (`0` errores, `0` módulos `node:*`), `demo-clinica --mode production` (`17/17` tests del clon, `audit-site` aprobado, `0` HUD/`/api/ping`), `impeccable detect` en `web/dist/index.html` y demo productivo sin regresiones críticas del Frente I, `git diff --exit-code templates/` = `0`, y **`DICTAMEN: APROBADO`** en sub-agente limpio `/audit-code`.
+- [2026-11-30] **Auditoría Integral, Mesa Chica, `/tdd`, Creación Frente J (`#63`–`#69`) & `/retro`:**
+  - Actualizado `agy` CLI `1.3.3` → `1.5.20` (pendiente actualización manual del Desktop `2.33.0` → `2.36.0` + reinicio); verificada suite completa `npm test` (**215/215 verdes** en `540.5s`) y `audit-site.mjs web` (`0 KB` JS de negocio).
+  - Evaluado el sistema con Mesa Chica y `/tdd`: normalizados issues `#01`–`#06`/`#16`, `#17`–`#19` (`superseded`), `R-03`/`R-05` y `routemap.md` (`#59`–`#62`); creados 7 tickets del **Frente J (`#63`–`#69`)** para Mejora Continua Supabase + purga 29 leads vencidos (`#63`), preflight `.env`/Supabase/demos (`#64`), horario full-time post-escuela (`#65`), blindaje legal CUIT/Art.12/DPA (`#66`), velocidad TDD `<60s` + `test:templates` + CI (`#67`), lazy bundle `/admin` (`#68`) y prueba comercial +40 (`#69`). Aplicado `/retro` en `AGENTS.md`, `brain.md`, `routemap.md` y `memory.md`.
 
 
 

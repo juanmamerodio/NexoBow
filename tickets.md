@@ -25,13 +25,16 @@
 > Verificado el 2026-10-22: MCP `rea-agents@6.7.0` instalado y operativo (207 tools) + Chromium 154 headless CDP.
 - [x] **R-01 (humano):** Instalar Chromium/Chrome con soporte CDP: `sudo apt install chromium` (`done`)
 - [x] **R-02 (humano):** Ejecutar `npx rea-agents setup` para instalar la skill oficial y resolver `config_drift`; luego `rea-agents doctor` (`done`)
-- [ ] **R-03 (humano):** Reiniciar sesión/IDE para exponer el MCP `rea` como herramientas nativas del agente (`optional`)
+- [x] **R-03 (humano):** Reiniciar sesión/IDE para exponer el MCP `rea` como herramientas nativas del agente (`done` — verificado nativo)
 - [x] **R-04 (humano):** Decidir licencias tipográficas por template (autorizado fallback libre para Ticket 20) (`done`)
-- [ ] **R-05 (humano):** Aprobar tag git `template/{rubro}@x.y.z` y push tras revisar cada demo (`blocked-human`)
+- [x] **R-05 (humano):** Aprobar tag git `template/{rubro}@x.y.z` y push tras revisar cada demo (`done` — tags sincronizados con `origin`)
 - [x] **R-06 (agente):** Piloto OK el 2026-10-22 (`inspect-web-page` y `analyze-web-bundle` sobre Kümmerlein por CDP en `.reports/rea/abogado/`) (`done`)
 
 ## Frente C — Motor de Ingeniería Inversa de Templates (REA) — depende de R-01..R-03
 - [x] [16: Inspector REA y Extractor Estético (`scripts/rea-inspect.mjs`)](./scratch/nexobow-v2/issues/16-rea-inspect-extractor.md) (`done`)
+- [x] [17: Andamiaje Automatizado de Templates REA (`templates/{rubro}/`)](./scratch/nexobow-v2/issues/17-rea-template-scaffolding.md) (`superseded` por `rea-template` + `#20–#28`)
+- [x] [18: Validación de Demo, Auditoría de Rendimiento JS y Tag Git Inmutable](./scratch/nexobow-v2/issues/18-rea-demo-build-and-tag.md) (`superseded` por `rea-template` + `#20–#28`)
+- [x] [19: Flujo REA End-to-End, Catálogo en `web/` y Verificación Integral](./scratch/nexobow-v2/issues/19-rea-catalog-and-e2e-workflow.md) (`superseded` por `rea-template` + `#20–#28`)
 - [x] [20: Template #02 REA — Kümmerlein Abogacía & Notaría (`obsidian-authority` v2.0.0)](./scratch/nexobow-v2/issues/20-template-abogado-kuemmerlein.md) (`done`)
 - [x] [21: Template #03 REA — SkyClinics Clínicas & Salud Quirúrgica (`architectural-prestige` v2.0.0)](./scratch/nexobow-v2/issues/21-template-clinica-skyclinics.md) (`done`)
 - [x] [22: Template #04 REA — Vetter Consulting Negocios B2B (`high-ticket-consulting`)](./scratch/nexobow-v2/issues/22-template-corporativo-vetter.md) (`done`)
@@ -87,4 +90,14 @@
 - [x] [60: Blueprint IaC Zero-Trust Gate 1 (`infra/autonomous/`, Postgres 16 SQL, `activate-autonomous.mjs --dry-run` y `docs/gate1-vps-activation.md`)](./scratch/nexobow-v2/issues/60-autonomous-gate1-iac-postgres-activation.md) (`done`)
 - [x] [61: Seams Puros `NexoBow Autonomous` (WABA, Recordatorios `24h`/`2h`, Lista de Espera FIFO) & 3 Workflows `n8n` JSON en `workflows/n8n/`](./scratch/nexobow-v2/issues/61-autonomous-waba-reminders-waitlist-n8n.md) (`done`)
 - [x] [62: Endpoint `/api/v1/autonomous/ingest` (Sin PII), Panel Gate 1 en `/admin/settings`, Humanización Ampliada & Auditoría Final E2E (Cierre Frente I)](./scratch/nexobow-v2/issues/62-autonomous-edge-ingest-settings-e2e-audit.md) (`done`)
+
+## Frente J — Operación Continua Post-Escuela, Mejora Continua Supabase, Higiene Legal/TDD & Velocidad (`#63`–`#69`)
+> Generado tras auditoría integral, Mesa Chica, revisión `/tdd` y `/retro` (2026-11-30). Mantiene Gate 0 en `$0` gasto fijo.
+- [ ] [63: Mejora Continua en Supabase (`continuous-improvement` & `lead-lifecycle`) y Purga TTL Legal 7d (`P0`)](./scratch/nexobow-v2/issues/63-supabase-continuous-improvement-and-ttl-purge.md) (`ready-for-agent`)
+- [ ] [64: Preflight de Producción (`.env`, Cloudflare Secrets, Supabase, GBP) & Alineación de Demos (`P0`)](./scratch/nexobow-v2/issues/64-prod-activation-env-supabase-gbp-and-demo-alignment.md) (`ready-for-agent`)
+- [ ] [65: Modo Continuo Post-Escuela en `/admin/calendar` & Metas Operativas en Cockpit (`P1`)](./scratch/nexobow-v2/issues/65-fulltime-post-school-schedule-and-daily-ops-cockpit.md) (`ready-for-agent`)
+- [ ] [66: Blindaje Legal Mesa Chica (CUIT/ARCA, Transferencia Internacional Art. 12 y Anexo DPA Tier 2) (`P1`)](./scratch/nexobow-v2/issues/66-legal-compliance-cuit-dpa-and-international-transfers.md) (`ready-for-agent`)
+- [ ] [67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos, Desacoplamiento de Regex & CI Guardrails (`P1`)](./scratch/nexobow-v2/issues/67-tdd-test-speed-shared-helpers-and-ci-guardrails.md) (`ready-for-agent`)
+- [ ] [68: Code-Splitting en `/admin` (`React.lazy`) & Optimización de Bundle Vite (`P2`)](./scratch/nexobow-v2/issues/68-admin-bundle-code-splitting-and-lucide-optimization.md) (`ready-for-agent`)
+- [ ] [69: Prueba Social Salud/Legales +40, Medios de Pago ARS & Onboarding en 10 Minutos (`P2`)](./scratch/nexobow-v2/issues/69-commercial-proof-health-legal-and-zero-friction-onboarding.md) (`ready-for-agent`)
 

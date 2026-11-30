@@ -4,9 +4,9 @@
 
 **Blocked by:** 01: Fundación Soft-Obsidian, Configuración Central y Hero Tracer Bullet (T-WEB-01)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Pricing muestra los 3 planes, los precios psicológicos en ARS, el Stack de 3 Bonos Hormozi, el link a `https://www.afterbow.com` y el banner de urgencia de 7 días de servidor activo.
-- [ ] CreateBowSystem presenta el mockup del aprovisionamiento autónomo por API (*"CREÁ TU SISTEMA BOW"* — Fase 2).
-- [ ] Founder presenta a Juanma Merodio con enlaces directos verificables a `https://juanmamerodio.github.io/cv` y `https://www.afterbow.com`.
-- [ ] La página principal ensambla las 12 secciones en el orden psicológico del funnel.
+- [x] Pricing muestra los 3 planes, los precios psicológicos en ARS, el Stack de 3 Bonos Hormozi, el link a `https://www.afterbow.com` y el banner de urgencia de 7 días de servidor activo.
+- [x] CreateBowSystem presenta el mockup del aprovisionamiento autónomo por API (*"CREÁ TU SISTEMA BOW"* — Fase 2).
+- [x] Founder presenta a Juanma Merodio con enlaces directos verificables a `https://juanmamerodio.github.io/cv` y `https://www.afterbow.com`.
+- [x] La página principal ensambla las 12 secciones en el orden psicológico del funnel.

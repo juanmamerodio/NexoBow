@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] `node scripts/rea-inspect.mjs <url-o-path>` analiza HTML y CSS extrayendo la paleta de color 60-30-10 (`fondo`, `tinta`, `primary`, `accent`).
 - [x] Detecta fuentes display y de cuerpo: prioriza extraer las mismas fuentes exactas de la web original; si son comerciales cerradas/inaccesibles, busca y mapea automáticamente a una alternativa visualmente similar.
