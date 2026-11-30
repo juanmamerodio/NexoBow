@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   evaluateLeadLifecycle,
   isProtectedClientIdentifier,
@@ -10,8 +10,6 @@ import {
   purgeExpiredLeadResources
 } from '../scripts/lead-lifecycle.mjs';
 import { computeSheetMetricsSummary } from '../scripts/continuous-improvement.mjs';
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('T-SYS-02.1 - isProtectedClientIdentifier protege _ficha-template.md y demos', () => {
   assert.equal(isProtectedClientIdentifier('_ficha-template.md'), true);
@@ -143,19 +141,24 @@ test('T-SYS-02.3 - computeSheetMetricsSummary calcula tasas por nicho y recomend
   assert.ok(Array.isArray(summary.recommendations) && summary.recommendations.length > 0);
 });
 
-test('T-SYS-02.4 - purgeExpiredLeadResources elimina clients, sites, assets y dist-previews del lead vencido', () => {
-  const slug = '98-test-purge-nutri';
-  const fichePath = join(REPO_ROOT, 'clients', `${slug}.md`);
-  const siteDir = join(REPO_ROOT, 'sites', slug);
-  const assetsDir = join(REPO_ROOT, 'assets', slug);
-  const previewDir = join(REPO_ROOT, 'dist-previews', slug);
+test('T-SYS-02.4 - purgeExpiredLeadResources elimina clients, sites, assets y dist-previews del lead vencido en workspace temporal aislado', (t) => {
+  const tempRepo = mkdtempSync(join(tmpdir(), 'nexobow-purge-fixture-'));
+  t.after(() => rmSync(tempRepo, { recursive: true, force: true }));
 
+  const slug = '98-test-purge-nutri';
+  const clientsDir = join(tempRepo, 'clients');
+  const fichePath = join(clientsDir, `${slug}.md`);
+  const siteDir = join(tempRepo, 'sites', slug);
+  const assetsDir = join(tempRepo, 'assets', slug);
+  const previewDir = join(tempRepo, 'dist-previews', slug);
+
+  mkdirSync(clientsDir, { recursive: true });
   writeFileSync(fichePath, '---\nslug: 98-test-purge-nutri\n---', 'utf8');
   mkdirSync(siteDir, { recursive: true });
   mkdirSync(assetsDir, { recursive: true });
   mkdirSync(previewDir, { recursive: true });
 
-  purgeExpiredLeadResources({ slug, fileName: `${slug}.md` }, REPO_ROOT);
+  purgeExpiredLeadResources({ slug, fileName: `${slug}.md` }, tempRepo);
 
   assert.equal(existsSync(fichePath), false);
   assert.equal(existsSync(siteDir), false);

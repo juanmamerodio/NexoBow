@@ -1,7 +1,8 @@
 // tests/supabase-lead-store.test.mjs — Suite TDD para CRM, LeadStore Supabase y Migración (Ticket 40)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -288,37 +289,131 @@ test("T40: CRM & Prospección: Sustitución de Sheets y Adaptador Supabase", asy
 
   // --- SEAM 4: SCRIPT DE MIGRACIÓN IDEMPOTENTE ---
   await t.test(
-    "5. migrateSheetsToSupabase extrae fichas de /clients/ y ejecuta migración idempotente",
+    "5. migrateSheetsToSupabase extrae fichas de /clients/ sobre fixture temporal aislado y ejecuta migración idempotente",
     async () => {
-      // Extracción desde fichas locales
-      const ficheLeads = extractLeadsFromFiches();
-      assert.ok(
-        ficheLeads.length >= 10,
-        `Debe encontrar prospectos en /clients/ (encontrados: ${ficheLeads.length})`
+      const tempClientsDir = mkdtempSync(join(tmpdir(), "nexobow-migrate-fixture-"));
+      t.after(() => rmSync(tempClientsDir, { recursive: true, force: true }));
+
+      writeFileSync(
+        join(tempClientsDir, "_ficha-template.md"),
+        [
+          "---",
+          "sheet_id: 0",
+          "nombre: Plantilla Base",
+          "rubro: nutricionista",
+          'lead_status: "1. Prospecto Identificado"',
+          "---",
+          "",
+        ].join("\n"),
+        "utf8"
       );
+
+      writeFileSync(
+        join(tempClientsDir, "demo-clinica.md"),
+        [
+          "---",
+          "sheet_id: 0",
+          "slug: demo-clinica",
+          "nombre: Clínica Demo",
+          "rubro: clinica",
+          'lead_status: "1. Prospecto Identificado"',
+          "---",
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+
+      writeFileSync(
+        join(tempClientsDir, "10-lucila-fagnani-nutri.md"),
+        [
+          "---",
+          "sheet_id: 10",
+          "slug: 10-lucila-fagnani-nutri",
+          "nombre: Lic. Lucila Fagnani",
+          "rubro: nutricionista",
+          "direccion: Belgrano 450, Campana",
+          'whatsapp: "+5493489501234"',
+          'lead_status: "1. Prospecto Identificado"',
+          'created_at: "2026-11-11"',
+          'last_activity_at: "2026-11-11"',
+          'expires_at: "2026-11-18"',
+          "---",
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+
+      writeFileSync(
+        join(tempClientsDir, "22-daniela-ramunno-nutri.md"),
+        [
+          "---",
+          "sheet_id: 22",
+          "slug: 22-daniela-ramunno-nutri",
+          "nombre: Lic. Daniela Ramunno",
+          "rubro: nutricionista",
+          "direccion: Av. Córdoba 5869, Palermo, CABA",
+          'whatsapp: "+5491124908956"',
+          "lead_status: Sin contactar",
+          'created_at: "2026-11-11"',
+          'last_activity_at: "2026-11-11"',
+          'expires_at: "2026-11-18"',
+          "---",
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+
+      writeFileSync(
+        join(tempClientsDir, "24-centro-odontologico-odonto.md"),
+        [
+          "---",
+          "sheet_id: 24",
+          "slug: 24-centro-odontologico-odonto",
+          "nombre: Centro Odontológico Integral",
+          "rubro: odontologo",
+          "direccion: Av. Santa Fe 2100, Recoleta, CABA",
+          'whatsapp: "+5491144445555"',
+          'lead_status: "2. Contactado"',
+          'created_at: "2026-11-11"',
+          'last_activity_at: "2026-11-11"',
+          'expires_at: "2026-11-18"',
+          "---",
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+
+      // Extracción desde fixture temporal aislado
+      const ficheLeads = extractLeadsFromFiches(tempClientsDir);
+      assert.equal(ficheLeads.length, 3, "Debe extraer exactamente las 3 fichas de prospecto ignorando _ficha-template y demo-*");
 
       // Verificación de conservación de IDs enteros de Columna B
       const ids = ficheLeads.map((l) => l.id);
-      assert.ok(ids.includes(10), "Debe incluir ID 10");
-      assert.ok(ids.includes(22), "Debe incluir ID 22");
+      assert.deepEqual(ids, [10, 22, 24]);
 
-      // Ejecución de migración en dry-run
+      const lead22 = ficheLeads.find((l) => l.id === 22);
+      assert.ok(lead22, "Debe incluir ID 22");
+      assert.equal(lead22.funnel_status, "1. Prospecto Identificado");
+
+      // Ejecución de migración en dry-run sobre el mismo fixture temporal
       const migrationRes = await migrateSheetsToSupabase({
         source: "clients",
+        clientsDir: tempClientsDir,
         dryRun: true
       });
 
       assert.equal(migrationRes.success, true);
       assert.equal(migrationRes.dryRun, true);
-      assert.ok(migrationRes.totalCount >= 10);
+      assert.equal(migrationRes.totalCount, 3);
       assert.ok(Array.isArray(migrationRes.records));
+      assert.equal(migrationRes.records.length, 3);
 
       // Verificación de estructura del primer registro migrado
       const first = migrationRes.records[0];
-      assert.ok(first.id > 0, "ID debe ser entero positivo");
-      assert.ok(first.slug, "Debe tener slug");
-      assert.ok(first.name, "Debe tener nombre");
-      assert.ok(first.niche, "Debe tener nicho");
+      assert.equal(first.id, 10, "ID debe ser entero positivo");
+      assert.equal(first.slug, "10-lucila-fagnani-nutri", "Debe tener slug");
+      assert.equal(first.name, "Lic. Lucila Fagnani", "Debe tener nombre");
+      assert.equal(first.niche, "nutricionista", "Debe tener nicho");
       assert.ok(first.expires_at, "Debe tener expires_at");
     }
   );

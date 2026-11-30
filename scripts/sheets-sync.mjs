@@ -7,6 +7,26 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+try {
+  if (existsSync(join(REPO_ROOT, '.env'))) {
+    process.loadEnvFile(join(REPO_ROOT, '.env'));
+  }
+} catch {
+  // Ignorar si .env no existe o no puede leerse
+}
+
+function fireAndForget(promiseLike) {
+  if (promiseLike && typeof promiseLike.then === 'function') {
+    promiseLike.then(() => {}, () => {});
+  }
+}
 
 export const SHEET_COLUMNS_COUNT = 18;
 export const DEFAULT_SPREADSHEET_ID = '1fIr3Lug-AALrlGN-Lr3N1syYmMVYTTCaNy0vfXEH2qY';
@@ -488,10 +508,12 @@ export function extractCityFromLocation(loc = '') {
  */
 export function normalizeLeadFunnelStatus(rawStatus = '') {
   const clean = String(rawStatus || '').trim().toLowerCase();
+  if (!clean) return '1. Prospecto Identificado';
   if (clean.includes('descartad')) return '6. Descartado';
   if (clean.includes('cierre') || clean.includes('negociac') || clean.includes('ganado') || clean.includes('activo') || clean.includes('cerrado')) return '5. Negociación / Cierre';
   if (clean.includes('propuesta')) return '4. Propuesta Enviada';
   if (clean.includes('reuni')) return '3. Reunión Agendada';
+  if (clean.includes('sin contactar') || clean.includes('no contactad') || clean.startsWith('1.')) return '1. Prospecto Identificado';
   if (clean.includes('contactad') || clean.includes('respond')) return '2. Contactado';
   return '1. Prospecto Identificado';
 }
@@ -645,8 +667,60 @@ export function mapLeadEntityToSheetRow(lead = {}) {
   ];
 }
 
+const SUPABASE_PLACEHOLDER_RE = /your[_-]?|placeholder|tu-proyecto|example\.supabase\.co|changeme|xxx/i;
+
 /**
- * Adaptador LeadStore respaldado por Supabase relacional (Ticket 40).
+ * Resuelve credenciales válidas de Supabase desde el entorno rechazando vacíos o placeholders.
+ */
+export function resolveSupabaseConfig(env = process.env) {
+  if (!env || typeof env !== 'object') return null;
+  const rawUrl = String(env.PUBLIC_SUPABASE_URL || env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const rawKey = String(env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!rawUrl || !rawKey) return null;
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    return null;
+  }
+
+  if (
+    SUPABASE_PLACEHOLDER_RE.test(rawUrl) ||
+    SUPABASE_PLACEHOLDER_RE.test(rawKey) ||
+    rawKey.length < 20
+  ) {
+    return null;
+  }
+
+  return {
+    url: rawUrl,
+    serviceRoleKey: rawKey
+  };
+}
+
+function normalizeSupabaseLeadRow(row = {}) {
+  if (!row || typeof row !== 'object') return null;
+  const numId = Number(row.id);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const metadata =
+    row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+      ? row.metadata
+      : {};
+
+  return {
+    ...row,
+    id: numId,
+    funnel_status: normalizeLeadFunnelStatus(row.funnel_status || '1. Prospecto Identificado'),
+    metadata
+  };
+}
+
+/**
+ * Adaptador LeadStore respaldado por Supabase relacional (Ticket 40 / Ticket #63).
  * Provee compatibilidad transparente con la interfaz LeadStore y operaciones nativas CRUD + TTL.
  */
 export function createSupabaseLeadStore({
@@ -658,7 +732,12 @@ export function createSupabaseLeadStore({
   const leadsMap = new Map();
 
   for (const l of initialLeads) {
-    if (l && l.id) leadsMap.set(Number(l.id), { ...l });
+    if (l && l.id) {
+      leadsMap.set(Number(l.id), {
+        ...l,
+        funnel_status: normalizeLeadFunnelStatus(l.funnel_status || '1. Prospecto Identificado')
+      });
+    }
   }
   for (const r of initialRows) {
     const entity = mapSheetRowToLeadEntity(r);
@@ -673,9 +752,104 @@ export function createSupabaseLeadStore({
     return getSortedLeads().map(mapLeadEntityToSheetRow);
   }
 
+  async function runSupabaseSelect(table, orderCol = null) {
+    let query = client.from(table).select('*');
+    if (orderCol && typeof query?.order === 'function') {
+      query = query.order(orderCol, { ascending: true });
+    }
+    const res = await query;
+    if (res?.error) {
+      throw new Error(res.error.message || `Error consultando ${table}`);
+    }
+    return Array.isArray(res?.data) ? res.data : [];
+  }
+
+  async function hydrate() {
+    if (!client || typeof client.from !== 'function') {
+      return {
+        source: fallbackStore ? 'fallback' : 'memory',
+        synced: false,
+        offline: true,
+        count: leadsMap.size,
+        leads: getSortedLeads(),
+        error: 'Cliente Supabase no configurado'
+      };
+    }
+
+    try {
+      const rows = await runSupabaseSelect('leads', 'id');
+      leadsMap.clear();
+      for (const raw of rows) {
+        const normalized = normalizeSupabaseLeadRow(raw);
+        if (normalized) {
+          leadsMap.set(normalized.id, normalized);
+        }
+      }
+      return {
+        source: 'supabase',
+        synced: true,
+        offline: false,
+        count: leadsMap.size,
+        leads: getSortedLeads()
+      };
+    } catch (err) {
+      return {
+        source: 'degraded',
+        synced: false,
+        offline: true,
+        count: leadsMap.size,
+        leads: getSortedLeads(),
+        error: err?.message || String(err)
+      };
+    }
+  }
+
   return {
     isSupabaseStore: true,
     client,
+    hydrate,
+    sync: hydrate,
+
+    async fetchOperationalData() {
+      const hydrateRes = await hydrate();
+      if (!hydrateRes.synced) {
+        return {
+          source: hydrateRes.source,
+          offline: true,
+          leads: hydrateRes.leads,
+          activeClients: [],
+          autonomousEvents: [],
+          warnings: [],
+          error: hydrateRes.error || null
+        };
+      }
+
+      const warnings = [];
+      let activeClients = [];
+      let autonomousEvents = [];
+
+      try {
+        activeClients = await runSupabaseSelect('active_clients', 'promoted_at');
+      } catch (err) {
+        warnings.push(`active_clients no disponible: ${err?.message || String(err)}`);
+      }
+
+      try {
+        autonomousEvents = await runSupabaseSelect('autonomous_events', 'received_at');
+      } catch (err) {
+        warnings.push(`autonomous_events no disponible: ${err?.message || String(err)}`);
+      }
+
+      return {
+        source: 'supabase',
+        offline: false,
+        leads: hydrateRes.leads,
+        activeClients,
+        autonomousEvents,
+        warnings,
+        error: null
+      };
+    },
 
     readRows() {
       if (leadsMap.size === 0 && fallbackStore) {
@@ -698,7 +872,7 @@ export function createSupabaseLeadStore({
       if (entity) {
         leadsMap.set(entity.id, entity);
         if (client) {
-          client.from('leads').upsert(entity).catch?.(() => {});
+          fireAndForget(client.from('leads').upsert(entity));
         }
       }
     },
@@ -711,7 +885,7 @@ export function createSupabaseLeadStore({
         if (updatedEntity && updatedEntity.id) {
           leadsMap.set(updatedEntity.id, updatedEntity);
           if (client) {
-            client.from('leads').upsert(updatedEntity).catch?.(() => {});
+            fireAndForget(client.from('leads').upsert(updatedEntity));
           }
         }
       }
@@ -776,7 +950,7 @@ export function createSupabaseLeadStore({
       leadsMap.set(requestedId, entity);
 
       if (client) {
-        client.from('leads').upsert(entity).catch?.(() => {});
+        fireAndForget(client.from('leads').upsert(entity));
       }
 
       return {
@@ -819,10 +993,15 @@ export function createSupabaseLeadStore({
       leadsMap.set(foundEntity.id, foundEntity);
 
       if (client) {
-        client.from('leads').update({
-          demo_url: targetUrl,
-          last_activity_at: foundEntity.last_activity_at
-        }).eq('id', foundEntity.id).catch?.(() => {});
+        fireAndForget(
+          client
+            .from('leads')
+            .update({
+              demo_url: targetUrl,
+              last_activity_at: foundEntity.last_activity_at
+            })
+            .eq('id', foundEntity.id)
+        );
       }
 
       return { updated: true, id: foundEntity.id, previewUrl: targetUrl };
@@ -871,10 +1050,95 @@ export function createSupabaseLeadStore({
       leadsMap.set(numId, updated);
 
       if (client) {
-        client.from('leads').update(updated).eq('id', numId).catch?.(() => {});
+        fireAndForget(client.from('leads').update(updated).eq('id', numId));
       }
 
       return updated;
+    },
+
+    async updateLeadAsync(idOrTarget, updates = {}) {
+      const buildUpdateResult = ({
+        ok = false,
+        persisted = false,
+        offline = false,
+        lead = null,
+        error = null
+      } = {}) => ({ ok, persisted, offline, lead, error });
+
+      const targetId =
+        typeof idOrTarget === 'object' && idOrTarget !== null
+          ? Number(idOrTarget.id ?? idOrTarget.sheet_id)
+          : typeof idOrTarget === 'string' && !/^\d+$/.test(idOrTarget.trim())
+            ? NaN
+            : Number(idOrTarget);
+      const targetSlug =
+        typeof idOrTarget === 'object' && idOrTarget !== null
+          ? String(idOrTarget.slug || '').trim()
+          : typeof idOrTarget === 'string' && !/^\d+$/.test(idOrTarget.trim())
+            ? idOrTarget.trim()
+            : '';
+
+      const existing =
+        (Number.isFinite(targetId) && targetId > 0 ? this.getLeadById(targetId) : null) ||
+        (targetSlug ? this.getLeadBySlug(targetSlug) : null);
+
+      const patch = {
+        ...updates,
+        updated_at: new Date().toISOString()
+      };
+
+      if (!client || typeof client.from !== 'function') {
+        return buildUpdateResult({
+          offline: true,
+          lead: existing,
+          error: 'Cliente Supabase no configurado'
+        });
+      }
+
+      const eqCol =
+        Number.isFinite(targetId) && targetId > 0
+          ? 'id'
+          : targetSlug
+            ? 'slug'
+            : existing?.id
+              ? 'id'
+              : null;
+      const eqVal =
+        eqCol === 'id' ? (Number.isFinite(targetId) && targetId > 0 ? targetId : existing.id) : targetSlug;
+
+      if (!eqCol || !eqVal) {
+        return buildUpdateResult({
+          lead: existing,
+          error: 'Identificador de lead inválido para actualización en Supabase'
+        });
+      }
+
+      try {
+        const res = await client.from('leads').update(patch).eq(eqCol, eqVal);
+        if (res?.error) {
+          return buildUpdateResult({
+            offline: true,
+            lead: existing,
+            error: res.error.message || String(res.error)
+          });
+        }
+        let persistedLead = existing;
+        if (existing) {
+          persistedLead = { ...existing, ...patch, id: existing.id };
+          leadsMap.set(existing.id, persistedLead);
+        }
+        return buildUpdateResult({
+          ok: true,
+          persisted: true,
+          lead: persistedLead
+        });
+      } catch (err) {
+        return buildUpdateResult({
+          offline: true,
+          lead: existing,
+          error: err?.message || String(err)
+        });
+      }
     },
 
     renewLeadTtl(id, days = 7) {
@@ -897,11 +1161,16 @@ export function createSupabaseLeadStore({
       leadsMap.set(numId, updated);
 
       if (client) {
-        client.from('leads').update({
-          last_activity_at: updated.last_activity_at,
-          expires_at: updated.expires_at,
-          updated_at: updated.updated_at
-        }).eq('id', numId).catch?.(() => {});
+        fireAndForget(
+          client
+            .from('leads')
+            .update({
+              last_activity_at: updated.last_activity_at,
+              expires_at: updated.expires_at,
+              updated_at: updated.updated_at
+            })
+            .eq('id', numId)
+        );
       }
 
       return updated;
@@ -911,7 +1180,7 @@ export function createSupabaseLeadStore({
       const numId = Number(id);
       const existed = leadsMap.delete(numId);
       if (client && existed) {
-        client.from('leads').delete().eq('id', numId).catch?.(() => {});
+        fireAndForget(client.from('leads').delete().eq('id', numId));
       }
       return existed;
     }
@@ -919,10 +1188,38 @@ export function createSupabaseLeadStore({
 }
 
 /**
- * Instancia por defecto conectada a Google Sheets o Supabase según configuración.
+ * Construye el LeadStore por defecto priorizando Supabase real cuando existen credenciales válidas.
  */
-export const defaultLeadStore =
-  process.env.USE_SUPABASE_LEAD_STORE === 'true'
-    ? createSupabaseLeadStore({ fallbackStore: createSheetsAdapter() })
-    : createSheetsAdapter();
+export function createDefaultLeadStore({
+  env = process.env,
+  client = null,
+  createClientFn = createClient,
+  fallbackStore = createSheetsAdapter()
+} = {}) {
+  if (client) {
+    return createSupabaseLeadStore({ client, fallbackStore });
+  }
+
+  const config = resolveSupabaseConfig(env);
+  if (config) {
+    try {
+      const sbClient = createClientFn(config.url, config.serviceRoleKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false
+        }
+      });
+      return createSupabaseLeadStore({ client: sbClient, fallbackStore });
+    } catch {
+      return fallbackStore;
+    }
+  }
+
+  return fallbackStore;
+}
+
+/**
+ * Instancia por defecto conectada automáticamente a Supabase (con fallback degradado a Sheets/local).
+ */
+export const defaultLeadStore = createDefaultLeadStore();
 
