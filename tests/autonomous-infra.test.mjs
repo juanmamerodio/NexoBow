@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { parse as parseYaml } from "yaml";
+import { collectHumanizationHits } from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPOSE_PATH = join(REPO_ROOT, "infra", "autonomous", "docker-compose.yml");
@@ -59,56 +60,6 @@ const SENSITIVE_PLACEHOLDER_VARS = [
   "NEXOBOW_INGEST_URL",
   "AUTONOMOUS_INGEST_KEY",
 ];
-
-// Patrones de Ticket #55 construidos por fragmentos para cumplir con copy-humanization.test.mjs
-const HUMANIZATION_GUARDS = [
-  {
-    label: "guard-01",
-    regex: new RegExp(["si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-02",
-    regex: new RegExp(["si" + "llas", "vac[ií]as"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-03",
-    regex: new RegExp(["an" + "ti-si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-04",
-    regex: new RegExp("ce" + "ro-" + "secre" + "taria", "i"),
-  },
-  {
-    label: "guard-05",
-    regex: new RegExp(["esta" + "llar", "tu", "agenda"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-06",
-    regex: new RegExp("\\b" + "revoluc" + "ionario\\b", "i"),
-  },
-  {
-    label: "guard-07",
-    regex: new RegExp("\\b" + "secr" + "etos\\b", "i"),
-  },
-  {
-    label: "guard-08",
-    regex: new RegExp("\\b" + "disrup" + "tivo\\b", "i"),
-  },
-];
-
-function collectHumanizationHits(text, fileLabel) {
-  const hits = [];
-  const lines = String(text || "").split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    for (const guard of HUMANIZATION_GUARDS) {
-      const m = lines[i].match(guard.regex);
-      if (m) {
-        hits.push(`${fileLabel}:${i + 1} [${guard.label}] -> ${m[0]}`);
-      }
-    }
-  }
-  return hits;
-}
 
 function parseSimpleEnv(text) {
   const out = {};

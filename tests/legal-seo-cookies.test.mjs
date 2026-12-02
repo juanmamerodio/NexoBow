@@ -1,41 +1,17 @@
 // tests/legal-seo-cookies.test.mjs — Suite TDD Seam 1 (Ticket #54: Legal, Cookies + GA4, SEO +40 & Google Business Profile)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  REPO_ROOT,
+  WEB_DIR,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
 
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) throw new Error("Timeout esperando lock de web/dist");
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
-const DIST_DIR = join(WEB_DIR, "dist");
+const DIST_DIR = WEB_DIST_DIR;
 
 const INDEX_HTML = join(DIST_DIR, "index.html");
 const TERMINOS_HTML = join(DIST_DIR, "terminos", "index.html");
@@ -70,15 +46,7 @@ test("T54 (Seam 1): Marco Legal, Cookies + GA4 Condicional, SEO de Marca +40 & G
   t.after(releaseWebDistLock);
 
   await t.test("1. Build de web/ genera rutas legales, sitemap.xml y páginas públicas", () => {
-    const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-    });
-    assert.equal(
-      buildRes.status,
-      0,
-      `El build de web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`
-    );
+    ensureWebDistBuiltOnce({ alreadyLocked: true });
 
     assert.ok(existsSync(INDEX_HTML), "web/dist/index.html debe existir");
     assert.ok(existsSync(TERMINOS_HTML), "web/dist/terminos/index.html debe existir");

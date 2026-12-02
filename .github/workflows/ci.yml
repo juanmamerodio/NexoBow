@@ -1,0 +1,48 @@
+name: NexoBow CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests, Templates y Auditoría 0-JS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout completo con tags de templates
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+            templates/clinica/package-lock.json
+            templates/nutricionista/package-lock.json
+
+      - name: Instalar dependencias raíz, web/ y templates usados en E2E
+        run: |
+          npm ci
+          npm --prefix web ci
+          npm --prefix templates/clinica ci
+          npm --prefix templates/nutricionista ci
+
+      - name: Ejecutar suite completa, 20 suites de templates y audit-site web
+        run: npm run check

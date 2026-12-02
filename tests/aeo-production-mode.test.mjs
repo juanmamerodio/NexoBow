@@ -3,50 +3,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { auditHtmlDocument } from "../scripts/audit-site.mjs";
-
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) {
-        throw new Error("Timeout esperando lock de web/dist");
-      }
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIR,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
+import { collectHumanizationHits } from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
 const WEB_PUBLIC_LLMS = join(WEB_DIR, "public", "llms.txt");
-const WEB_DIST_DIR = join(WEB_DIR, "dist");
 const WEB_DIST_HTML = join(WEB_DIST_DIR, "index.html");
 const WEB_DIST_LLMS = join(WEB_DIST_DIR, "llms.txt");
 const ROUTEMAP_PATH = join(REPO_ROOT, "routemap.md");
@@ -63,56 +38,6 @@ const TEN_TEMPLATES = [
   "propiedades",
   "tech",
 ];
-
-// Patrones de Ticket #55 construidos por fragmentos para cumplir con copy-humanization.test.mjs
-const HUMANIZATION_GUARDS = [
-  {
-    label: "guard-01",
-    regex: new RegExp(["si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-02",
-    regex: new RegExp(["si" + "llas", "vac[ií]as"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-03",
-    regex: new RegExp(["an" + "ti-si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-04",
-    regex: new RegExp("ce" + "ro-" + "secre" + "taria", "i"),
-  },
-  {
-    label: "guard-05",
-    regex: new RegExp(["esta" + "llar", "tu", "agenda"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-06",
-    regex: new RegExp("\\b" + "revoluc" + "ionario\\b", "i"),
-  },
-  {
-    label: "guard-07",
-    regex: new RegExp("\\b" + "secr" + "etos\\b", "i"),
-  },
-  {
-    label: "guard-08",
-    regex: new RegExp("\\b" + "disrup" + "tivo\\b", "i"),
-  },
-];
-
-function collectHumanizationHits(text, fileLabel) {
-  const hits = [];
-  const lines = String(text || "").split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    for (const guard of HUMANIZATION_GUARDS) {
-      const m = lines[i].match(guard.regex);
-      if (m) {
-        hits.push(`${fileLabel}:${i + 1} [${guard.label}] -> ${m[0]}`);
-      }
-    }
-  }
-  return hits;
-}
 
 function extractJsonLdBlocks(html) {
   const blocks = [];
@@ -565,15 +490,7 @@ test("T58 (Seam 1): AEO Optimizer, Modo Producción en build-client-site, web/pu
       const releaseWebDistLock = acquireWebDistLock();
       tWeb.after(releaseWebDistLock);
 
-      const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-        cwd: REPO_ROOT,
-        encoding: "utf8",
-      });
-      assert.equal(
-        buildRes.status,
-        0,
-        `El build de web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`
-      );
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
       assert.ok(existsSync(WEB_DIST_LLMS), "web/dist/llms.txt debe generarse en el build de web/");
 
       const distLlms = readFileSync(WEB_DIST_LLMS, "utf8");

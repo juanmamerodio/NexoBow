@@ -5,6 +5,10 @@ import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  collectHumanizationHits,
+  GOOGLE_PROHIBITED_INCENTIVES_RE,
+} from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WABA_MODULE_PATH = join(REPO_ROOT, "scripts", "autonomous", "waba-webhook.mjs");
@@ -26,45 +30,6 @@ const WORKFLOW_FILES = [
   "02-reminders-waitlist.json",
   "03-review-booster.json",
 ];
-
-// Patrones de Ticket #55 construidos por fragmentos para cumplir con copy-humanization.test.mjs
-const HUMANIZATION_GUARDS = [
-  {
-    label: "guard-01",
-    regex: new RegExp(["si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-02",
-    regex: new RegExp(["si" + "llas", "vac[ií]as"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-03",
-    regex: new RegExp(["an" + "ti-si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-04",
-    regex: new RegExp("ce" + "ro-" + "secre" + "taria", "i"),
-  },
-  {
-    label: "guard-05",
-    regex: new RegExp(["esta" + "llar", "tu", "agenda"].join("\\s+"), "i"),
-  },
-  {
-    label: "guard-06",
-    regex: new RegExp("\\b" + "revoluc" + "ionario\\b", "i"),
-  },
-  {
-    label: "guard-07",
-    regex: new RegExp("\\b" + "secr" + "etos\\b", "i"),
-  },
-  {
-    label: "guard-08",
-    regex: new RegExp("\\b" + "disrup" + "tivo\\b", "i"),
-  },
-];
-
-const GOOGLE_PROHIBITED_INCENTIVES_RE =
-  /descuento|sorteo|premio|regalo|cup[oó]n|gratis|reintegro|cashback|a cambio de/i;
 
 const PII_FORBIDDEN_KEYS = new Set([
   "phone",
@@ -90,18 +55,16 @@ const VALID_AUTONOMOUS_EVENT_TYPES = new Set([
   "human_handoff",
 ]);
 
-function collectHumanizationHits(text, fileLabel) {
-  const hits = [];
-  const lines = String(text || "").split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    for (const guard of HUMANIZATION_GUARDS) {
-      const m = lines[i].match(guard.regex);
-      if (m) {
-        hits.push(`${fileLabel}:${i + 1} [${guard.label}] -> ${m[0]}`);
-      }
-    }
+async function withNoNetworkFetch(fn) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("Los motores puros autónomos no deben ejecutar llamadas de red");
+  };
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = originalFetch;
   }
-  return hits;
 }
 
 function parseSimpleEnvKeys(text) {
@@ -128,95 +91,94 @@ test("T61 (Seam 5): Motores Puros NexoBow Autonomous & 3 Workflows n8n JSON 100%
     async () => {
       assert.ok(existsSync(WABA_MODULE_PATH), `Falta ${WABA_MODULE_PATH}`);
       const wabaSource = readFileSync(WABA_MODULE_PATH, "utf8");
-      assert.match(wabaSource, /\btimingSafeEqual\b/);
-      assert.match(wabaSource, /\bcreateHmac\b/);
-      assert.doesNotMatch(wabaSource, /\bfetch\s*\(/, "waba-webhook.mjs no debe ejecutar llamadas de red");
       assert.equal(
         collectHumanizationHits(wabaSource, "scripts/autonomous/waba-webhook.mjs").length,
         0
       );
 
-      const waba = await import("../scripts/autonomous/waba-webhook.mjs");
-      const verifyToken = "nb_waba_verify_token_prueba_2026";
+      await withNoNetworkFetch(async () => {
+        const waba = await import("../scripts/autonomous/waba-webhook.mjs");
+        const verifyToken = "nb_waba_verify_token_prueba_2026";
 
-      // Formato plano y formato crudo Meta hub.*
-      const okFlat = waba.verifyMetaWebhookChallenge(
-        { mode: "subscribe", token: verifyToken, challenge: "984312045" },
-        verifyToken
-      );
-      assert.equal(okFlat.ok, true);
-      assert.equal(okFlat.status, 200);
-      assert.equal(okFlat.challenge, "984312045");
-      assert.equal(okFlat.body, "984312045");
+        // Formato plano y formato crudo Meta hub.*
+        const okFlat = waba.verifyMetaWebhookChallenge(
+          { mode: "subscribe", token: verifyToken, challenge: "984312045" },
+          verifyToken
+        );
+        assert.equal(okFlat.ok, true);
+        assert.equal(okFlat.status, 200);
+        assert.equal(okFlat.challenge, "984312045");
+        assert.equal(okFlat.body, "984312045");
 
-      const okMetaHub = waba.verifyMetaWebhookChallenge(
-        {
-          "hub.mode": "subscribe",
-          "hub.verify_token": verifyToken,
-          "hub.challenge": "ch_meta_7711",
-        },
-        verifyToken
-      );
-      assert.equal(okMetaHub.ok, true);
-      assert.equal(okMetaHub.status, 200);
-      assert.equal(okMetaHub.body, "ch_meta_7711");
+        const okMetaHub = waba.verifyMetaWebhookChallenge(
+          {
+            "hub.mode": "subscribe",
+            "hub.verify_token": verifyToken,
+            "hub.challenge": "ch_meta_7711",
+          },
+          verifyToken
+        );
+        assert.equal(okMetaHub.ok, true);
+        assert.equal(okMetaHub.status, 200);
+        assert.equal(okMetaHub.body, "ch_meta_7711");
 
-      const okParams = waba.verifyMetaWebhookChallenge(
-        new URLSearchParams({
-          "hub.mode": "subscribe",
-          "hub.verify_token": verifyToken,
-          "hub.challenge": "ch_params_99",
-        }),
-        verifyToken
-      );
-      assert.equal(okParams.ok, true);
-      assert.equal(okParams.status, 200);
-      assert.equal(okParams.body, "ch_params_99");
+        const okParams = waba.verifyMetaWebhookChallenge(
+          new URLSearchParams({
+            "hub.mode": "subscribe",
+            "hub.verify_token": verifyToken,
+            "hub.challenge": "ch_params_99",
+          }),
+          verifyToken
+        );
+        assert.equal(okParams.ok, true);
+        assert.equal(okParams.status, 200);
+        assert.equal(okParams.body, "ch_params_99");
 
-      // Rechazos 403
-      for (const badQuery of [
-        { mode: "unsubscribe", token: verifyToken, challenge: "123" },
-        { mode: "subscribe", token: "nb_waba_verify_token_prueba_2027", challenge: "123" },
-        { mode: "subscribe", token: "corto", challenge: "123" },
-        { mode: "subscribe", token: "", challenge: "123" },
-        { mode: "subscribe", token: verifyToken, challenge: "" },
-      ]) {
-        const res = waba.verifyMetaWebhookChallenge(badQuery, verifyToken);
-        assert.equal(res.ok, false);
-        assert.equal(res.status, 403);
-      }
-      assert.equal(
-        waba.verifyMetaWebhookChallenge(
-          { mode: "subscribe", token: verifyToken, challenge: "123" },
-          ""
-        ).status,
-        403
-      );
+        // Rechazos 403
+        for (const badQuery of [
+          { mode: "unsubscribe", token: verifyToken, challenge: "123" },
+          { mode: "subscribe", token: "nb_waba_verify_token_prueba_2027", challenge: "123" },
+          { mode: "subscribe", token: "corto", challenge: "123" },
+          { mode: "subscribe", token: "", challenge: "123" },
+          { mode: "subscribe", token: verifyToken, challenge: "" },
+        ]) {
+          const res = waba.verifyMetaWebhookChallenge(badQuery, verifyToken);
+          assert.equal(res.ok, false);
+          assert.equal(res.status, 403);
+        }
+        assert.equal(
+          waba.verifyMetaWebhookChallenge(
+            { mode: "subscribe", token: verifyToken, challenge: "123" },
+            ""
+          ).status,
+          403
+        );
 
-      // HMAC-SHA256
-      const appSecret = "nb_app_secret_super_seguro_2026";
-      const rawBody = JSON.stringify({
-        object: "whatsapp_business_account",
-        entry: [{ id: "1", changes: [] }],
+        // HMAC-SHA256
+        const appSecret = "nb_app_secret_super_seguro_2026";
+        const rawBody = JSON.stringify({
+          object: "whatsapp_business_account",
+          entry: [{ id: "1", changes: [] }],
+        });
+        const validHeader = signMetaPayload(rawBody, appSecret);
+
+        assert.equal(waba.verifyMetaSignature(rawBody, validHeader, appSecret), true);
+        assert.equal(
+          waba.verifyMetaSignature(Buffer.from(rawBody, "utf8"), validHeader.toUpperCase(), appSecret),
+          true
+        );
+
+        // Alteraciones y ausencias rechazadas
+        const flippedChar =
+          validHeader.slice(0, -1) + (validHeader.endsWith("a") ? "b" : "a");
+        assert.equal(waba.verifyMetaSignature(rawBody, flippedChar, appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody + " ", validHeader, appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody, "", appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody, undefined, appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody, validHeader.replace("sha256=", "sha1="), appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody, validHeader.slice(0, 20), appSecret), false);
+        assert.equal(waba.verifyMetaSignature(rawBody, validHeader, ""), false);
       });
-      const validHeader = signMetaPayload(rawBody, appSecret);
-
-      assert.equal(waba.verifyMetaSignature(rawBody, validHeader, appSecret), true);
-      assert.equal(
-        waba.verifyMetaSignature(Buffer.from(rawBody, "utf8"), validHeader.toUpperCase(), appSecret),
-        true
-      );
-
-      // Alteraciones y ausencias rechazadas
-      const flippedChar =
-        validHeader.slice(0, -1) + (validHeader.endsWith("a") ? "b" : "a");
-      assert.equal(waba.verifyMetaSignature(rawBody, flippedChar, appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody + " ", validHeader, appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody, "", appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody, undefined, appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody, validHeader.replace("sha256=", "sha1="), appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody, validHeader.slice(0, 20), appSecret), false);
-      assert.equal(waba.verifyMetaSignature(rawBody, validHeader, ""), false);
     }
   );
 
@@ -620,11 +582,6 @@ test("T61 (Seam 5): Motores Puros NexoBow Autonomous & 3 Workflows n8n JSON 100%
     async () => {
       assert.ok(existsSync(REMINDERS_MODULE_PATH), `Falta ${REMINDERS_MODULE_PATH}`);
       const remSource = readFileSync(REMINDERS_MODULE_PATH, "utf8");
-      assert.doesNotMatch(
-        remSource,
-        /\bfetch\s*\(/,
-        "appointment-reminders.mjs no debe ejecutar llamadas de red"
-      );
       assert.equal(
         collectHumanizationHits(
           remSource,
@@ -633,7 +590,8 @@ test("T61 (Seam 5): Motores Puros NexoBow Autonomous & 3 Workflows n8n JSON 100%
         0
       );
 
-      const rem = await import("../scripts/autonomous/appointment-reminders.mjs");
+      await withNoNetworkFetch(async () => {
+        const rem = await import("../scripts/autonomous/appointment-reminders.mjs");
       const now = new Date("2026-11-23T12:00:00.000Z");
 
       const appointments = [
@@ -765,6 +723,7 @@ test("T61 (Seam 5): Motores Puros NexoBow Autonomous & 3 Workflows n8n JSON 100%
         msg2.buttons.map((b) => b.title),
         ["Confirmar turno", "Reprogramar"]
       );
+      });
     }
   );
 

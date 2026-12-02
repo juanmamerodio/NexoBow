@@ -1,62 +1,28 @@
 // tests/web-redesign.test.mjs — Suite E2E para Frente A (Rebranding Soft-Obsidian + 12 Secciones + 0 JS)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIR,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
 
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) throw new Error("Timeout esperando lock de web/dist");
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
-const DIST_DIR = join(WEB_DIR, "dist");
+const DIST_DIR = WEB_DIST_DIR;
 const DIST_HTML = join(DIST_DIR, "index.html");
 const TERMINOS_HTML = join(DIST_DIR, "terminos", "index.html");
 const PRIVACIDAD_HTML = join(DIST_DIR, "privacidad", "index.html");
 const CONFIRM_HTML = join(DIST_DIR, "solicitud-enviada", "index.html");
 const GLOBAL_CSS = join(WEB_DIR, "src", "styles", "global.css");
-const CREATE_FN = join(WEB_DIR, "functions", "api", "v1", "bow-system", "create.ts");
 
 test("T-WEB-04: Suite E2E Rebranding Soft-Obsidian y Funnel de 12 Secciones en web/", async (t) => {
   const releaseWebDistLock = acquireWebDistLock();
   t.after(releaseWebDistLock);
 
   await t.test("1. npm run build en web/ compila con código 0", () => {
-    const buildRes = spawnSync("npm", ["run", "build"], {
-      cwd: WEB_DIR,
-      encoding: "utf8",
-    });
-    assert.equal(
-      buildRes.status,
-      0,
-      `El build de web/ falló con código ${buildRes.status}:\n${buildRes.stderr}\n${buildRes.stdout}`
-    );
+    ensureWebDistBuiltOnce({ alreadyLocked: true });
     assert.ok(existsSync(DIST_HTML), "web/dist/index.html debe existir tras el build");
     assert.ok(existsSync(CONFIRM_HTML), "web/dist/solicitud-enviada/index.html debe existir tras el build");
     assert.ok(existsSync(TERMINOS_HTML), "web/dist/terminos/index.html debe existir tras el build");
@@ -187,13 +153,58 @@ test("T-WEB-04: Suite E2E Rebranding Soft-Obsidian y Funnel de 12 Secciones en w
     assert.match(html, /https:\/\/esenciatecnica\.vercel\.app/, "Debe incluir caso de éxito e-commerce educativo");
   });
 
-  await t.test("6. Endpoint inbound bow-system/create.ts respeta el esquema real de public.leads", () => {
-    assert.ok(existsSync(CREATE_FN), "web/functions/api/v1/bow-system/create.ts debe existir");
-    const fnCode = readFileSync(CREATE_FN, "utf8");
-    assert.match(fnCode, /funnel_status:\s*"1\. Prospecto Identificado"/);
-    assert.match(fnCode, /response_status:\s*"Sin Contactar"/);
-    assert.match(fnCode, /\bslug,/);
-    assert.doesNotMatch(fnCode, /lead_funnel_status|lead_response_status|business_name/);
+  await t.test("6. Endpoint inbound bow-system/create.ts inserta registros compatibles con el esquema real de public.leads", async () => {
+    const { onRequestPost } = await import("../web/functions/api/v1/bow-system/create.ts");
+    const inserted = [];
+    const mockSupabase = {
+      from(table) {
+        assert.equal(table, "leads");
+        return {
+          select() {
+            return {
+              order() {
+                return {
+                  limit() {
+                    return Promise.resolve({ data: [{ id: 40 }], error: null });
+                  },
+                };
+              },
+            };
+          },
+          insert(payload) {
+            inserted.push(structuredClone(payload));
+            return Promise.resolve({ data: [payload], error: null });
+          },
+        };
+      },
+    };
+
+    const res = await onRequestPost({
+      request: new Request("https://nexobow.site/api/v1/bow-system/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Dra. Valeria Gómez",
+          rubro: "Clínica Médica",
+          whatsapp: "+54 9 11 4567-8910",
+          email: "valeria@clinicagomez.com.ar",
+          website_confirm: "",
+          accept_terms: true,
+        }),
+      }),
+      env: { UNSUBSCRIBE_SECRET: "test-hmac-unsubscribe-key-32-bytes-ok" },
+      supabaseClient: mockSupabase,
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0].id, 41);
+    assert.equal(inserted[0].funnel_status, "1. Prospecto Identificado");
+    assert.equal(inserted[0].response_status, "Sin Contactar");
+    assert.match(String(inserted[0].slug || ""), /^41-/);
+    assert.equal("lead_funnel_status" in inserted[0], false);
+    assert.equal("lead_response_status" in inserted[0], false);
+    assert.equal("business_name" in inserted[0], false);
   });
 
   await t.test("7. Catálogo alineado en HTML compilado (9 demos bajo preview.nexobow.site, paleta Obsidian Authority v2.0.0 y 0 demo-nutri-sofia.pages.dev)", () => {

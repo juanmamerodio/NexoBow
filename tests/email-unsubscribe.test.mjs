@@ -3,51 +3,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 import esbuild from "../web/node_modules/esbuild/lib/main.js";
 import { auditHtmlDocument } from "../scripts/audit-site.mjs";
-
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) {
-        throw new Error("Timeout esperando lock de web/dist");
-      }
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
+import { collectHumanizationHits } from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
-const DIST_DIR = join(WEB_DIR, "dist");
+const DIST_DIR = WEB_DIST_DIR;
 const BAJA_HTML = join(DIST_DIR, "baja-email", "index.html");
 const TEST_UNSUB_KEY = "test-hmac-unsubscribe-key-32-bytes-ok";
 
@@ -287,11 +261,7 @@ test("T56 (Seam 4): Enlace de baja HMAC RFC 8058, Zoho + Resend, /api/v1/email/s
       const releaseWebDistLock = acquireWebDistLock();
       t.after(releaseWebDistLock);
 
-      const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-        cwd: REPO_ROOT,
-        encoding: "utf8",
-      });
-      assert.equal(buildRes.status, 0, `Build web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`);
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
       assert.ok(existsSync(BAJA_HTML), "web/dist/baja-email/index.html debe existir");
 
       const bajaHtml = readFileSync(BAJA_HTML, "utf8");
@@ -609,9 +579,9 @@ test("T56 (Seam 4): Enlace de baja HMAC RFC 8058, Zoho + Resend, /api/v1/email/s
         /sin credenciales reales/i,
         ".env.example debe documentar la política sin credenciales reales"
       );
-      assert.doesNotMatch(
-        envExample,
-        new RegExp("\\bsecre" + "tos\\b", "i"),
+      assert.deepEqual(
+        collectHumanizationHits(envExample, ".env.example"),
+        [],
         ".env.example no debe contener términos prohibidos"
       );
 
@@ -773,14 +743,7 @@ test("T56 (Seam 4): Enlace de baja HMAC RFC 8058, Zoho + Resend, /api/v1/email/s
       }
       assert.equal(dbMock.updates.length, 0, "Ningún rechazo de /api/unsubscribe debe mutar Supabase");
 
-      // 3. send-preview.ts usa constantTimeEqual (sin === sobre claves), sin fallback anon en DB y respeta metadata.unsubscribed === true
-      const sendPreviewSrc = readFileSync(
-        join(REPO_ROOT, "web", "functions", "api", "v1", "email", "send-preview.ts"),
-        "utf8"
-      );
-      assert.match(sendPreviewSrc, /\bconstantTimeEqual\b/);
-      assert.doesNotMatch(sendPreviewSrc, /bearerToken\s*===\s*(serviceKey|adminKey)/);
-
+      // 3. send-preview.ts valida clave admin por longitud igual/distinta y sin fallback anon en DB, y respeta metadata.unsubscribed === true
       const topLevelUnsubLead = {
         id: 96,
         slug: "96-top-level-unsub",
@@ -805,28 +768,65 @@ test("T56 (Seam 4): Enlace de baja HMAC RFC 8058, Zoho + Resend, /api/v1/email/s
       };
       const previewDb = createMockSupabaseLeads([topLevelUnsubLead, activePreviewLead]);
       const dispatchedPreviewMails = [];
-
-      const wrongAdminKeyRes = await sendPreviewMod.onRequestPost({
-        request: new Request("https://nexobow.site/api/v1/email/send-preview", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer wrong-admin-api-key-1234",
+      const baseAdminEnv = {
+        ADMIN_API_SECRET: "super-admin-api-key-1234",
+        UNSUBSCRIBE_SECRET: TEST_UNSUB_KEY,
+        RESEND_API_KEY: "re_test",
+      };
+      const postSendPreview = (opts = {}) => {
+        const {
+          authHeader = null,
+          envOverrides = {},
+          db = previewDb,
+          fetchImpl,
+        } = opts;
+        return sendPreviewMod.onRequestPost({
+          request: new Request("https://nexobow.site/api/v1/email/send-preview", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(authHeader ? { Authorization: authHeader } : {}),
+            },
+            body: JSON.stringify({ slug: "97-active-preview" }),
+          }),
+          env: { ...baseAdminEnv, ...envOverrides },
+          supabaseClient: "db" in opts ? opts.db : db,
+          fetchImpl,
+          sendEmail: async (m) => {
+            dispatchedPreviewMails.push(m);
+            return { id: "should-not-happen" };
           },
-          body: JSON.stringify({ slug: "97-active-preview" }),
-        }),
-        env: {
-          ADMIN_API_SECRET: "super-admin-api-key-1234",
-          UNSUBSCRIBE_SECRET: TEST_UNSUB_KEY,
-          RESEND_API_KEY: "re_test",
+        });
+      };
+
+      const missingAuthRes = await postSendPreview();
+      assert.equal(missingAuthRes.status, 401);
+
+      for (const badAdminKey of [
+        "wrong-admin-api-key-1234",
+        "super-admin-api-key-1235",
+        "short",
+      ]) {
+        const badAuthRes = await postSendPreview({ authHeader: `Bearer ${badAdminKey}` });
+        assert.ok(badAuthRes.status === 401 || badAuthRes.status === 403);
+      }
+
+      let anonFallbackFetchCount = 0;
+      const noServiceKeyRes = await postSendPreview({
+        authHeader: "Bearer super-admin-api-key-1234",
+        db: null,
+        envOverrides: {
+          PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+          PUBLIC_SUPABASE_ANON_KEY: "anon-not-allowed",
         },
-        supabaseClient: previewDb,
-        sendEmail: async (m) => {
-          dispatchedPreviewMails.push(m);
-          return { id: "should-not-happen" };
+        fetchImpl: async () => {
+          anonFallbackFetchCount++;
+          return new Response("[]", { status: 200 });
         },
       });
-      assert.ok(wrongAdminKeyRes.status === 401 || wrongAdminKeyRes.status === 403);
+      assert.equal(noServiceKeyRes.status, 503);
+      assert.equal(noServiceKeyRes.headers.get("Cache-Control"), "no-store");
+      assert.equal(anonFallbackFetchCount, 0);
       assert.equal(dispatchedPreviewMails.length, 0);
 
       const okAdminKeyRes = await sendPreviewMod.onRequestPost({

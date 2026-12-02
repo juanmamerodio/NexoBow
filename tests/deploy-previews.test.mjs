@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -23,6 +23,11 @@ test("N02 - deploy-previews despliega dist-previews/ hacia Cloudflare Pages en m
     });
 
     assert.equal(res.status, 0, `deploy-previews falló: ${res.stderr || res.stdout}`);
+    assert.equal(
+      existsSync(join(distPreviewsDir, ".nexobow-build-stamp.json")),
+      false,
+      "deploy-previews no debe copiar .nexobow-build-stamp.json hacia dist-previews/"
+    );
     assert.ok(res.stdout.includes("DRY-RUN"), "La salida debe confirmar modo DRY-RUN");
     assert.ok(res.stdout.includes("nexobow-previews"), "Debe apuntar al proyecto unificado nexobow-previews");
     assert.ok(res.stdout.includes("preview.nexobow."), "Debe mostrar el dominio preview.nexobow.*");

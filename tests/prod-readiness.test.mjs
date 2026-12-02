@@ -16,6 +16,7 @@ import {
   formatReadinessReport,
   runProdReadiness,
 } from "../scripts/check-prod-readiness.mjs";
+import { collectHumanizationHits } from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -402,7 +403,10 @@ test("T64-S2.2: CLI real con --env-file, --dry-run, --strict y --json devuelve 0
 });
 
 test("T64-S3.1: Catálogo real del repositorio alineado (9 demos en dist-previews, demo-nutricionista, Obsidian Authority v2.0.0 y 0 demo-nutri-sofia.pages.dev)", () => {
-  const catalog = evaluateCatalogIntegrity({ repoRoot: REPO_ROOT });
+  const catalog = evaluateCatalogIntegrity({
+    repoRoot: REPO_ROOT,
+    requireBuiltPreviews: process.env.CI !== "true",
+  });
   assert.equal(
     catalog.ok,
     true,
@@ -509,27 +513,14 @@ test("T64-S4: Wizard bash (scripts/wizard-prod-setup.sh) y checklist GBP cumplen
     "El checklist GBP debe documentar que no requiere reconectar gsheets/gcalendar"
   );
 
-  // Patrones de Ticket #55 construidos por fragmentos para cumplir con copy-humanization.test.mjs
-  const forbiddenHumanizationGuards = [
-    new RegExp(["si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-    new RegExp(["si" + "llas", "vac[ií]as"].join("\\s+"), "i"),
-    new RegExp(["an" + "ti-si" + "lla", "vac[ií]a"].join("\\s+"), "i"),
-    new RegExp("ce" + "ro-" + "secre" + "taria", "i"),
-    new RegExp(["esta" + "llar", "tu", "agenda"].join("\\s+"), "i"),
-    new RegExp("\\b" + "revoluc" + "ionario\\b", "i"),
-    new RegExp("\\b" + "secr" + "etos\\b", "i"),
-    new RegExp("\\b" + "disrup" + "tivo\\b", "i"),
-  ];
-  for (const guardRe of forbiddenHumanizationGuards) {
-    assert.doesNotMatch(
-      wizardContent,
-      guardRe,
-      "El wizard no debe contener expresiones prohibidas (usar credenciales/claves privadas)"
-    );
-    assert.doesNotMatch(
-      checklistContent,
-      guardRe,
-      "El checklist GBP no debe contener expresiones prohibidas"
-    );
-  }
+  assert.deepEqual(
+    collectHumanizationHits(wizardContent, "scripts/wizard-prod-setup.sh"),
+    [],
+    "El wizard no debe contener expresiones prohibidas (usar credenciales/claves privadas)"
+  );
+  assert.deepEqual(
+    collectHumanizationHits(checklistContent, "docs/google-business-profile-checklist.md"),
+    [],
+    "El checklist GBP no debe contener expresiones prohibidas"
+  );
 });

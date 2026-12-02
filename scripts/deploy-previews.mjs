@@ -3,7 +3,7 @@
 // Códigos de salida: 0 = ok · 1 = fallo técnico · 2 = parámetros o credenciales insuficientes
 
 import { existsSync, readdirSync, statSync, writeFileSync, mkdirSync, cpSync } from "node:fs";
-import { join, dirname, resolve } from "node:path";
+import { basename, join, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -86,7 +86,10 @@ async function main() {
   // Sincronizar automáticamente el build de web/ a la raíz de dist-previews para nexobow.site/
   const webDistDir = join(REPO_ROOT, "web", "dist");
   if (existsSync(webDistDir)) {
-    cpSync(webDistDir, distPreviewsDir, { recursive: true });
+    cpSync(webDistDir, distPreviewsDir, {
+      recursive: true,
+      filter: (src) => !basename(src).startsWith(".nexobow-build-stamp"),
+    });
   }
 
   const entries = readdirSync(distPreviewsDir).filter((f) => {

@@ -1,73 +1,18 @@
 // tests/review-booster-clients.test.mjs — Suite TDD Seams 2 y 3 (Ticket #59: Review Booster Doble Modo, Migración Supabase 8 Tablas, /admin/clients 72h & Alertas Cockpit)
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) {
-        throw new Error("Timeout esperando lock de web/dist");
-      }
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
+import { assertHumanizedText } from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-// Patrones del Ticket #55 construidos por fragmentos para cumplir con copy-humanization.test.mjs
-const HUMANIZATION_GUARDS = [
-  { label: "guard-01", regex: new RegExp(["si" + "lla", "vac[ií]a"].join("\\s+"), "i") },
-  { label: "guard-02", regex: new RegExp(["si" + "llas", "vac[ií]as"].join("\\s+"), "i") },
-  { label: "guard-03", regex: new RegExp(["an" + "ti-si" + "lla", "vac[ií]a"].join("\\s+"), "i") },
-  { label: "guard-04", regex: new RegExp("ce" + "ro-" + "secre" + "taria", "i") },
-  { label: "guard-05", regex: new RegExp(["esta" + "llar", "tu", "agenda"].join("\\s+"), "i") },
-  { label: "guard-06", regex: new RegExp("\\b" + "revoluc" + "ionario\\b", "i") },
-  { label: "guard-07", regex: new RegExp("\\b" + "secr" + "etos\\b", "i") },
-  { label: "guard-08", regex: new RegExp("\\b" + "disrup" + "tivo\\b", "i") },
-];
-
-const GOOGLE_PROHIBITED_INCENTIVES_RE =
-  /descuento|sorteo|premio|regalo|cup[oó]n|gratis|reintegro|cashback|a cambio de/i;
-
-function assertHumanizedNoIncentives(text, label) {
-  for (const guard of HUMANIZATION_GUARDS) {
-    assert.doesNotMatch(text, guard.regex, `${label} no debe contener frase prohibida (${guard.label})`);
-  }
-  assert.doesNotMatch(
-    text,
-    GOOGLE_PROHIBITED_INCENTIVES_RE,
-    `${label} no debe prometer incentivos económicos prohibidos por Google`
-  );
-}
 
 test("T59 (Seam 2): Review Booster Doble Modo 100% Offline (scripts/review-booster.mjs & package.json)", async (t) => {
   await t.test(
@@ -210,7 +155,7 @@ test("T59 (Seam 2): Review Booster Doble Modo 100% Offline (scripts/review-boost
       });
       assert.ok(msgManual.includes(reviewUrl));
       assert.match(msgManual, /\b(estás|tenés|podés|querés)\b/i);
-      assertHumanizedNoIncentives(msgManual, "tier1_manual");
+      assertHumanizedText(msgManual, "tier1_manual", { checkGoogleIncentives: true });
 
       const msgPostConsult = rb.buildReviewRequestMessage({
         providerName: "Dra. Laura Méndez",
@@ -221,7 +166,7 @@ test("T59 (Seam 2): Review Booster Doble Modo 100% Offline (scripts/review-boost
       });
       assert.ok(msgPostConsult.includes(reviewUrl));
       assert.match(msgPostConsult, /\bbaja\b/i, "tier2_post_consult debe incluir opt-out Ley 25.326");
-      assertHumanizedNoIncentives(msgPostConsult, "tier2_post_consult");
+      assertHumanizedText(msgPostConsult, "tier2_post_consult", { checkGoogleIncentives: true });
 
       assert.throws(() =>
         rb.buildReviewRequestMessage({
@@ -757,15 +702,12 @@ test("T59 (Seam 3): Migración SQL Supabase, active-clients.ts (72h/6 Hitos/Verd
       assert.equal(liveEmptySummary.operationalAlerts.length, 0);
       assert.equal(liveEmptySummary.gate1Summary.totalEvents, 0);
 
-      // Verificación estructural UI y rutas admin
-      const allAstro = readFileSync(join(REPO_ROOT, "web/src/pages/admin/[...all].astro"), "utf8");
+      // Verificación estructural UI y rutas admin (sin acoplar al código interno de [...all].astro / SettingsView)
       const layoutSrc = readFileSync(join(REPO_ROOT, "web/src/components/admin/AdminLayout.tsx"), "utf8");
       const appSrc = readFileSync(join(REPO_ROOT, "web/src/components/admin/AdminApp.tsx"), "utf8");
       const crmSrc = readFileSync(join(REPO_ROOT, "web/src/components/admin/views/CrmView.tsx"), "utf8");
       const clientsViewPath = join(REPO_ROOT, "web/src/components/admin/views/ClientsView.tsx");
-      const settingsSrc = readFileSync(join(REPO_ROOT, "web/src/components/admin/views/SettingsView.tsx"), "utf8");
 
-      assert.ok(allAstro.includes('{ params: { all: "clients" } }'));
       assert.ok(layoutSrc.includes("/admin/clients"));
       assert.ok(layoutSrc.includes("Prestadores & Operaciones"));
       assert.ok(appSrc.includes("ClientsView"));
@@ -774,25 +716,20 @@ test("T59 (Seam 3): Migración SQL Supabase, active-clients.ts (72h/6 Hitos/Verd
       assert.ok(existsSync(clientsViewPath), "ClientsView.tsx debe existir");
       const clientsViewSrc = readFileSync(clientsViewPath, "utf8");
       assert.ok(!clientsViewSrc.includes("dangerouslySetInnerHTML"), "ClientsView no debe usar dangerouslySetInnerHTML");
-      assert.ok(settingsSrc.includes("active_clients"));
-      assert.ok(settingsSrc.includes("autonomous_events"));
-      assert.ok(settingsSrc.includes("8 tablas"));
 
-      // Build web/ bajo lock + verificación dist/admin/clients/index.html + 0 JS público
-      const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-        cwd: REPO_ROOT,
-        encoding: "utf8",
-      });
-      assert.equal(
-        buildRes.status,
-        0,
-        `El build de web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`
-      );
+      // Build web/ memoizado bajo lock + verificación dist/admin/{clients,settings}/index.html + 0 JS público
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
 
-      const clientsDistHtml = join(REPO_ROOT, "web/dist/admin/clients/index.html");
+      const clientsDistHtml = join(WEB_DIST_DIR, "admin", "clients", "index.html");
+      const settingsDistHtml = join(WEB_DIST_DIR, "admin", "settings", "index.html");
       assert.ok(existsSync(clientsDistHtml), "web/dist/admin/clients/index.html debe existir tras build");
+      assert.ok(existsSync(settingsDistHtml), "web/dist/admin/settings/index.html debe existir tras build");
       assert.doesNotMatch(
         readFileSync(clientsDistHtml, "utf8"),
+        /data-nexobow-consent-loader/i
+      );
+      assert.doesNotMatch(
+        readFileSync(settingsDistHtml, "utf8"),
         /data-nexobow-consent-loader/i
       );
 

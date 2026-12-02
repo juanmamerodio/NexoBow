@@ -13,6 +13,11 @@ import {
 import * as buildClientSite from '../scripts/build-client-site.mjs';
 import { auditHtmlDocument } from '../scripts/audit-site.mjs';
 import { onRequestOptions, onRequestPost } from '../web/functions/api/ping.ts';
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from './helpers/web-dist.mjs';
 
 describe('T37: preview-telemetry - Telemetría Pasiva sin Cookies', () => {
   test('T37.1: TELEMETRY_EVENTS define los 3 eventos esenciales de conversión', () => {
@@ -123,13 +128,19 @@ describe('T37: preview-telemetry - Telemetría Pasiva sin Cookies', () => {
     assert.match(buildScriptSrc, /injectTelemetryIntoSiteDist\(/, 'build-client-site.mjs debe invocar injectTelemetryIntoSiteDist al compilar');
 
     // Guardrail 0-JS estricto en web/dist/index.html y web/dist/solicitud-enviada/index.html
-    for (const relPath of ['web/dist/index.html', 'web/dist/solicitud-enviada/index.html']) {
-      const fullPath = join(process.cwd(), relPath);
-      assert.ok(existsSync(fullPath), `${relPath} debe existir`);
-      const webHtml = readFileSync(fullPath, 'utf8');
-      const webAudit = auditHtmlDocument(webHtml, { mode: 'web', requireWhatsappCta: false });
-      assert.equal(webAudit.executableScriptCount, 0, `${relPath} debe tener exactamente 0 <script> ejecutables`);
-      assert.equal(webAudit.ok, true, `Auditoría 0-JS falló en ${relPath}: ${webAudit.errors.join('; ')}`);
+    const releaseWebDistLock = acquireWebDistLock();
+    try {
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
+      for (const relPath of ['index.html', 'solicitud-enviada/index.html']) {
+        const fullPath = join(WEB_DIST_DIR, relPath);
+        assert.ok(existsSync(fullPath), `web/dist/${relPath} debe existir`);
+        const webHtml = readFileSync(fullPath, 'utf8');
+        const webAudit = auditHtmlDocument(webHtml, { mode: 'web', distDir: WEB_DIST_DIR, requireWhatsappCta: false });
+        assert.equal(webAudit.executableScriptCount, 0, `web/dist/${relPath} debe tener exactamente 0 <script> ejecutables`);
+        assert.equal(webAudit.ok, true, `Auditoría 0-JS falló en web/dist/${relPath}: ${webAudit.errors.join('; ')}`);
+      }
+    } finally {
+      releaseWebDistLock();
     }
   });
 
@@ -546,13 +557,29 @@ describe('T37: preview-telemetry - Telemetría Pasiva sin Cookies', () => {
     assert.doesNotMatch(alerts[1].html, /<img|onerror=/i);
     assert.doesNotMatch(alerts[1].text, /Y{85,}/);
 
-    // Sin URL Supabase hardcodeada ni wildcard CORS ni fallback a anon key
-    const pingSource = readFileSync(join(process.cwd(), 'web', 'functions', 'api', 'ping.ts'), 'utf8');
-    assert.ok(!pingSource.includes('henpyuwguwvflhgbxmvn.supabase.co'), 'ping.ts no debe hardcodear URL Supabase');
-    assert.ok(!pingSource.includes('"Access-Control-Allow-Origin": "*"'), 'ping.ts no debe usar Access-Control-Allow-Origin: *');
-    assert.ok(!pingSource.includes('PUBLIC_SUPABASE_ANON_KEY'), 'ping.ts no debe usar fallback a PUBLIC_SUPABASE_ANON_KEY');
-
+    // Sin URL Supabase hardcodeada ni wildcard CORS ni fallback a anon key (verificación conductual)
     let fetchCalled = 0;
+    const pingNoUrlRes = await onRequestPost({
+      request: new Request('https://preview.nexobow.site/api/ping', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://preview.nexobow.site',
+        },
+        body: JSON.stringify({ event: 'preview_view', slug: '24-centro-odonto' }),
+      }),
+      env: {
+        SUPABASE_SERVICE_ROLE_KEY: 'service-role-sin-url',
+      },
+      fetchImpl: async () => {
+        fetchCalled++;
+        return new Response('[]', { status: 200 });
+      },
+    });
+    assert.equal(pingNoUrlRes.status, 503);
+    assert.notEqual(pingNoUrlRes.headers.get('access-control-allow-origin'), '*');
+    assert.equal(fetchCalled, 0, 'Sin PUBLIC_SUPABASE_URL no debe usar ninguna URL hardcodeada');
+
     const res503 = await onRequestPost({
       request: new Request('https://preview.nexobow.site/api/ping', {
         method: 'POST',
@@ -572,6 +599,7 @@ describe('T37: preview-telemetry - Telemetría Pasiva sin Cookies', () => {
       },
     });
     assert.equal(res503.status, 503);
+    assert.notEqual(res503.headers.get('access-control-allow-origin'), '*');
     assert.equal(fetchCalled, 0, 'Sin SUPABASE_SERVICE_ROLE_KEY no debe consultar Supabase');
   });
 });

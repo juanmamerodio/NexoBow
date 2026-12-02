@@ -1,44 +1,16 @@
 // tests/inbound-security.test.mjs — Suite TDD Seam 3 (Ticket #56: Inbound Preview, Checkbox T&C Sin Marcar, Honeypot & Resend Dual)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { auditHtmlDocument } from "../scripts/audit-site.mjs";
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
 
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) {
-        throw new Error("Timeout esperando lock de web/dist");
-      }
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
-
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
-const DIST_DIR = join(WEB_DIR, "dist");
+const DIST_DIR = WEB_DIST_DIR;
 const DIST_HTML = join(DIST_DIR, "index.html");
 
 function extractSectionById(html, sectionId) {
@@ -109,15 +81,7 @@ test("T56 (Seam 3): Inbound Preview Form, Checkbox T&C Sin Marcar, Normalizació
       const releaseWebDistLock = acquireWebDistLock();
       t.after(releaseWebDistLock);
 
-      const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-        cwd: REPO_ROOT,
-        encoding: "utf8",
-      });
-      assert.equal(
-        buildRes.status,
-        0,
-        `El build de web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`
-      );
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
       assert.ok(existsSync(DIST_HTML), "web/dist/index.html debe existir");
 
       const html = readFileSync(DIST_HTML, "utf8");
@@ -456,18 +420,32 @@ test("T56 (Seam 3): Inbound Preview Form, Checkbox T&C Sin Marcar, Normalizació
   await t.test(
     "6. Ticket #57 (Seam 5): Sin URL Supabase hardcodeada ni fallback anon, saneamiento anti-XSS, longitudes acotadas y alerta interna independiente de signingKey",
     async () => {
-      const createSrc = readFileSync(
-        join(REPO_ROOT, "web", "functions", "api", "v1", "bow-system", "create.ts"),
-        "utf8"
-      );
-      assert.ok(
-        !createSrc.includes("henpyuwguwvflhgbxmvn.supabase.co"),
-        "create.ts no debe contener URL de Supabase hardcodeada"
-      );
-      assert.ok(
-        !createSrc.includes("PUBLIC_SUPABASE_ANON_KEY"),
-        "create.ts no debe hacer fallback silencioso a PUBLIC_SUPABASE_ANON_KEY"
-      );
+      // Sin supabaseClient: falta URL Supabase (aun con SUPABASE_SERVICE_ROLE_KEY) -> 503 sin requests (0 URL hardcodeada)
+      let fetchCallsNoUrl = 0;
+      const resNoUrl = await createMod.onRequestPost({
+        request: new Request("https://nexobow.site/api/v1/bow-system/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Dra. Sin Url",
+            rubro: "Clínica",
+            whatsapp: "+54 9 11 5555-6666",
+            email: "sinurl@clinica.com.ar",
+            website_confirm: "",
+            accept_terms: true,
+          }),
+        }),
+        env: {
+          SUPABASE_SERVICE_ROLE_KEY: "service-role-sin-url",
+          UNSUBSCRIBE_SECRET: TEST_UNSUB_KEY,
+        },
+        fetchImpl: async () => {
+          fetchCallsNoUrl++;
+          return new Response("[]", { status: 200 });
+        },
+      });
+      assert.equal(resNoUrl.status, 503);
+      assert.equal(fetchCallsNoUrl, 0, "No debe usar ninguna URL de Supabase hardcodeada");
 
       // Sin supabaseClient y sin SUPABASE_SERVICE_ROLE_KEY -> 503 sin hacer requests a Supabase
       let fetchCalls = 0;

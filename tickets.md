@@ -97,7 +97,7 @@
 - [x] [64: Preflight de Producción (`.env`, Cloudflare Secrets, Supabase, GBP) & Alineación de Demos (`P0`)](./scratch/nexobow-v2/issues/64-prod-activation-env-supabase-gbp-and-demo-alignment.md) (`done` — código/preflight listo; falta aplicar migración SQL y secrets opcionales)
 - [x] [65: Modo Continuo Post-Escuela en `/admin/calendar` & Metas Operativas en Cockpit (`P1`)](./scratch/nexobow-v2/issues/65-fulltime-post-school-schedule-and-daily-ops-cockpit.md) (`cancelled` — escuela finalizada, operación full-time directa)
 - [ ] [66: Blindaje Legal Mesa Chica (CUIT/ARCA, Transferencia Internacional Art. 12 y Anexo DPA Tier 2) (`P1`)](./scratch/nexobow-v2/issues/66-legal-compliance-cuit-dpa-and-international-transfers.md) (`ready-for-agent`)
-- [ ] [67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos, Desacoplamiento de Regex & CI Guardrails (`P1`)](./scratch/nexobow-v2/issues/67-tdd-test-speed-shared-helpers-and-ci-guardrails.md) (`ready-for-agent`)
+- [x] [67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos, Desacoplamiento de Regex & CI Guardrails (`P1`)](./scratch/nexobow-v2/issues/67-tdd-test-speed-shared-helpers-and-ci-guardrails.md) (`done`)
 - [ ] [68: Code-Splitting en `/admin` (`React.lazy`) & Optimización de Bundle Vite (`P2`)](./scratch/nexobow-v2/issues/68-admin-bundle-code-splitting-and-lucide-optimization.md) (`ready-for-agent`)
 - [ ] [69: Prueba Social Salud/Legales +40, Medios de Pago ARS & Onboarding en 10 Minutos (`P2`)](./scratch/nexobow-v2/issues/69-commercial-proof-health-legal-and-zero-friction-onboarding.md) (`ready-for-agent`)
 

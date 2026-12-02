@@ -4,6 +4,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MIGRATION_FILE = join(
@@ -271,9 +276,13 @@ test("T39: Admin Shell, Supabase Auth & RLS Core Tracer Bullet", async (t) => {
   // --- SEAM 4: VERIFICACIÓN DE BUILD Y AISLAMIENTO 0-JS ---
   await t.test(
     "6. Verificación de build y aislamiento 0-JS en web/dist/index.html vs /admin",
-    () => {
-      const distIndex = join(REPO_ROOT, "web", "dist", "index.html");
-      const distAdmin = join(REPO_ROOT, "web", "dist", "admin", "index.html");
+    (tSub) => {
+      const releaseWebDistLock = acquireWebDistLock();
+      tSub.after(releaseWebDistLock);
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
+
+      const distIndex = join(WEB_DIST_DIR, "index.html");
+      const distAdmin = join(WEB_DIST_DIR, "admin", "index.html");
       assert.ok(existsSync(distIndex), "web/dist/index.html debe existir");
       assert.ok(existsSync(distAdmin), "web/dist/admin/index.html debe existir");
 

@@ -1,36 +1,14 @@
 // tests/admin-cockpit-e2e.test.mjs — Suite de Integración Punta a Punta, Settings & Verificación 0-JS (Ticket 46)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) throw new Error("Timeout esperando lock de web/dist");
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -350,7 +328,7 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
   // 5. Verificación de Aislamiento Estricto 0-JS en web/
   // -------------------------------------------------------------
   await t.test("5. Aislamiento Estricto 0-JS: web/dist/index.html sin scripts ejecutables y bundle confinado a /admin", async () => {
-    const webDistPath = join(REPO_ROOT, "web", "dist", "index.html");
+    const webDistPath = join(WEB_DIST_DIR, "index.html");
     const adminAstroPath = join(REPO_ROOT, "web", "src", "pages", "admin", "[...all].astro");
     const adminAppPath = join(REPO_ROOT, "web", "src", "components", "admin", "AdminApp.tsx");
     const settingsViewPath = join(REPO_ROOT, "web", "src", "components", "admin", "views", "SettingsView.tsx");
@@ -358,17 +336,6 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
     assert.ok(existsSync(adminAstroPath), "web/src/pages/admin/[...all].astro debe existir");
     assert.ok(existsSync(adminAppPath), "AdminApp.tsx debe existir");
     assert.ok(existsSync(settingsViewPath), "SettingsView.tsx debe existir");
-
-    // Verificar que [...all].astro genera la ruta estática para 'settings' y 'clients'
-    const adminAstroContent = readFileSync(adminAstroPath, "utf8");
-    assert.ok(
-      adminAstroContent.includes('{ params: { all: "settings" } }'),
-      "[...all].astro debe incluir el static path para settings"
-    );
-    assert.ok(
-      adminAstroContent.includes('{ params: { all: "clients" } }'),
-      "[...all].astro debe incluir el static path para clients"
-    );
 
     // Verificar que AdminApp enruta a SettingsView y ClientsView
     const adminAppContent = readFileSync(adminAppPath, "utf8");
@@ -385,23 +352,22 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
 
     const releaseWebDistLock = acquireWebDistLock();
     try {
-      // Auditar rigurosamente web/dist/index.html (recompilando si falta o quedó desactualizado respecto a Layout.astro)
-      const layoutPath = join(REPO_ROOT, "web", "src", "layouts", "Layout.astro");
-      const needsBuild =
-        !existsSync(webDistPath) ||
-        (existsSync(layoutPath) &&
-          statSync(layoutPath).mtimeMs > statSync(webDistPath).mtimeMs);
-      if (needsBuild) {
-        const { spawnSync } = await import("node:child_process");
-        spawnSync("npm", ["run", "build"], { cwd: join(REPO_ROOT, "web"), stdio: "pipe" });
-      }
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
       assert.ok(existsSync(webDistPath), "web/dist/index.html debe existir para la verificación");
+      assert.ok(
+        existsSync(join(WEB_DIST_DIR, "admin", "settings", "index.html")),
+        "web/dist/admin/settings/index.html debe generarse en el build"
+      );
+      assert.ok(
+        existsSync(join(WEB_DIST_DIR, "admin", "clients", "index.html")),
+        "web/dist/admin/clients/index.html debe generarse en el build"
+      );
 
       const html = readFileSync(webDistPath, "utf8");
       const { auditHtmlDocument } = await import("../scripts/audit-site.mjs");
       const report = auditHtmlDocument(html, {
         mode: "web",
-        distDir: join(REPO_ROOT, "web", "dist"),
+        distDir: WEB_DIST_DIR,
         requireWhatsappCta: false,
       });
 
@@ -431,7 +397,7 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
         "No debe precargarse gtag.js sin consentimiento previo"
       );
 
-      const adminDistPath = join(REPO_ROOT, "web", "dist", "admin", "index.html");
+      const adminDistPath = join(WEB_DIST_DIR, "admin", "index.html");
       if (existsSync(adminDistPath)) {
         const adminHtml = readFileSync(adminDistPath, "utf8");
         assert.doesNotMatch(

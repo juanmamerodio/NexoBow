@@ -8,6 +8,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, dirname, resolve, basename } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
+import { acquireWebDistLock, ensureWebDistBuiltOnce } from "../tests/helpers/web-dist.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -207,47 +208,74 @@ export function runAudit(target, mode = "site") {
     console.log(`\x1b[32m[audit-site] ✓\x1b[0m Tests unitarios superados con éxito.`);
   }
 
-  if (!existsSync(htmlPath)) {
-    console.log(`[audit-site] dist/index.html no encontrado. Ejecutando npm run build en ${siteDir}...`);
-    const buildRun = spawnSync("npm", ["run", "build"], { cwd: siteDir, stdio: "inherit" });
-    if (buildRun.status !== 0 || !existsSync(htmlPath)) {
-      console.error(`\x1b[31m[audit-site FALLÓ]\x1b[0m El build de Astro falló.`);
-      process.exit(1);
-    }
-  }
-
-  const pagesToAudit = isWeb
-    ? [
-        { label: "index.html", path: htmlPath },
-        { label: "terminos/index.html", path: join(distDir, "terminos", "index.html") },
-        { label: "privacidad/index.html", path: join(distDir, "privacidad", "index.html") },
-        { label: "solicitud-enviada/index.html", path: join(distDir, "solicitud-enviada", "index.html") },
-        { label: "baja-email/index.html", path: join(distDir, "baja-email", "index.html") },
-      ].filter((entry) => existsSync(entry.path))
-    : [{ label: "index.html", path: htmlPath }];
-
+  const releaseLock = isWeb ? acquireWebDistLock() : () => {};
+  let failed = false;
+  let pagesToAudit = [];
   let primaryReport = null;
-  for (const page of pagesToAudit) {
-    const html = readFileSync(page.path, "utf8");
-    const report = auditHtmlDocument(html, {
-      mode: isWeb ? "web" : "site",
-      distDir,
-      requireWhatsappCta: !isWeb,
-    });
-    if (page.label === "index.html") {
-      primaryReport = report;
+
+  try {
+    if (isWeb) {
+      try {
+        const buildResult = ensureWebDistBuiltOnce({ alreadyLocked: true });
+        console.log(
+          buildResult.cached
+            ? `[audit-site] ✓ Reutilizando web/dist memoizado (${buildResult.fingerprint.slice(0, 12)}).`
+            : `[audit-site] ✓ Build de web/ completado y memoizado (${buildResult.fingerprint.slice(0, 12)}).`
+        );
+      } catch (err) {
+        console.error(`\x1b[31m[audit-site FALLÓ]\x1b[0m ${err.message}`);
+        failed = true;
+      }
+    } else if (!existsSync(htmlPath)) {
+      console.log(`[audit-site] dist/index.html no encontrado. Ejecutando npm run build en ${siteDir}...`);
+      const buildRun = spawnSync("npm", ["run", "build"], { cwd: siteDir, stdio: "inherit" });
+      if (buildRun.status !== 0 || !existsSync(htmlPath)) {
+        console.error(`\x1b[31m[audit-site FALLÓ]\x1b[0m El build de Astro falló.`);
+        failed = true;
+      }
     }
-    if (!report.ok) {
-      console.error(`\n\x1b[31m=======================================================
+
+    if (!failed) {
+      pagesToAudit = isWeb
+        ? [
+            { label: "index.html", path: htmlPath },
+            { label: "terminos/index.html", path: join(distDir, "terminos", "index.html") },
+            { label: "privacidad/index.html", path: join(distDir, "privacidad", "index.html") },
+            { label: "solicitud-enviada/index.html", path: join(distDir, "solicitud-enviada", "index.html") },
+            { label: "baja-email/index.html", path: join(distDir, "baja-email", "index.html") },
+          ].filter((entry) => existsSync(entry.path))
+        : [{ label: "index.html", path: htmlPath }];
+
+      for (const page of pagesToAudit) {
+        const html = readFileSync(page.path, "utf8");
+        const report = auditHtmlDocument(html, {
+          mode: isWeb ? "web" : "site",
+          distDir,
+          requireWhatsappCta: !isWeb,
+        });
+        if (page.label === "index.html") {
+          primaryReport = report;
+        }
+        if (!report.ok) {
+          console.error(`\n\x1b[31m=======================================================
 ✗ AUDITORÍA FALLIDA en ${page.label} (${report.errors.length} errores)
 =======================================================\x1b[0m`);
-      report.errors.forEach((e) => console.error(`  - ✗ ${e}`));
-      if (report.warnings.length > 0) {
-        console.warn(`\nAvisos:`);
-        report.warnings.forEach((w) => console.warn(`  - ⚠ ${w}`));
+          report.errors.forEach((e) => console.error(`  - ✗ ${e}`));
+          if (report.warnings.length > 0) {
+            console.warn(`\nAvisos:`);
+            report.warnings.forEach((w) => console.warn(`  - ⚠ ${w}`));
+          }
+          failed = true;
+          break;
+        }
       }
-      process.exit(1);
     }
+  } finally {
+    releaseLock();
+  }
+
+  if (failed) {
+    process.exit(1);
   }
 
   const report = primaryReport;

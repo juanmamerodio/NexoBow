@@ -1,51 +1,24 @@
 // tests/copy-humanization.test.mjs — Suite TDD Seam 2 (Ticket #55: UX Diagram-First +40, Capturas WebP Reales & Humanización 100%)
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 import sharp from "sharp";
-
-function acquireWebDistLock() {
-  const lockDir = join(tmpdir(), "nexobow-web-dist.lock");
-  const deadline = Date.now() + 180_000;
-  const view = new Int32Array(new SharedArrayBuffer(4));
-  while (true) {
-    try {
-      mkdirSync(lockDir);
-      return () => {
-        try {
-          rmSync(lockDir, { recursive: true, force: true });
-        } catch {}
-      };
-    } catch (err) {
-      if (err && err.code !== "EEXIST") throw err;
-      try {
-        if (Date.now() - statSync(lockDir).mtimeMs > 180_000) {
-          rmSync(lockDir, { recursive: true, force: true });
-          continue;
-        }
-      } catch {}
-      if (Date.now() > deadline) {
-        throw new Error("Timeout esperando lock de web/dist");
-      }
-      Atomics.wait(view, 0, 0, 100);
-    }
-  }
-}
+import {
+  acquireWebDistLock,
+  ensureWebDistBuiltOnce,
+  WEB_DIR,
+  WEB_DIST_DIR,
+} from "./helpers/web-dist.mjs";
+import {
+  collectHumanizationFiles,
+  collectHumanizationHits,
+  scanFilesForHumanization,
+} from "./helpers/humanization-guards.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const WEB_DIR = join(REPO_ROOT, "web");
-const DIST_DIR = join(WEB_DIR, "dist");
+const DIST_DIR = WEB_DIST_DIR;
 const DIST_HTML = join(DIST_DIR, "index.html");
 
 const TEN_TEMPLATES = [
@@ -61,57 +34,12 @@ const TEN_TEMPLATES = [
   "tech",
 ];
 
-const FORBIDDEN_PATTERNS = [
-  { label: "silla vacía", regex: /silla\s+vac[ií]a/i },
-  { label: "sillas vacías", regex: /sillas\s+vac[ií]as/i },
-  { label: "Anti-Silla Vacía", regex: /anti-silla\s+vac[ií]a/i },
-  { label: "Cero-Secretaria", regex: /cero-secretaria/i },
-  { label: "estallar tu agenda", regex: /estallar\s+tu\s+agenda/i },
-  { label: "revolucionario", regex: /\brevolucionario\b/i },
-  { label: "secretos", regex: /\bsecretos\b/i },
-  { label: "disruptivo", regex: /\bdisruptivo\b/i },
-];
-
-const SOURCE_EXT_RE = /\.(astro|ts|tsx|mjs|js|json|css|html|yml|yaml|sql|example|md|txt)$/i;
-const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", ".vite"]);
-
 const CASE_IMAGES = [
   "afterbow-hero.webp",
   "infoproducto-hero.webp",
   "esenciatecnica-hero.webp",
   "sofia-ramos-hero.webp",
 ];
-
-function collectFiles(dir, { excludeBasenames = new Set() } = {}) {
-  const results = [];
-  if (!existsSync(dir)) return results;
-  for (const entry of readdirSync(dir)) {
-    if (SKIP_DIRS.has(entry)) continue;
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      results.push(...collectFiles(full, { excludeBasenames }));
-    } else if (SOURCE_EXT_RE.test(entry) && !excludeBasenames.has(entry)) {
-      results.push(full);
-    }
-  }
-  return results;
-}
-
-function findForbiddenInText(text, fileLabel) {
-  const hits = [];
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    for (const pat of FORBIDDEN_PATTERNS) {
-      const m = line.match(pat.regex);
-      if (m) {
-        hits.push(`${fileLabel}:${i + 1} [${pat.label}] -> ${m[0]}`);
-      }
-    }
-  }
-  return hits;
-}
 
 function extractSectionById(html, sectionId) {
   const startMatch = html.match(
@@ -125,7 +53,7 @@ function extractSectionById(html, sectionId) {
 
 test("T55 (Seam 2): Humanización 100%, UX Diagram-First +40 y 4 Capturas WebP Reales", async (t) => {
   await t.test(
-    "1. 0 ocurrencias de frases prohibidas en web/src/, web/functions/, los 10 templates/, scripts/, tests/, infra/, workflows/, docs/gate1-vps-activation.md, web/public/llms.txt, routemap.md y .env.example",
+    "1. 0 ocurrencias de frases prohibidas en web/src/, web/functions/, los 10 templates/, scripts/, tests/, infra/, workflows/, .github/workflows/, docs/gate1-vps-activation.md, web/public/llms.txt, routemap.md y .env.example",
     () => {
       const explicitTargets = [
         join(REPO_ROOT, "docs", "gate1-vps-activation.md"),
@@ -141,17 +69,16 @@ test("T55 (Seam 2): Humanización 100%, UX Diagram-First +40 y 4 Capturas WebP R
       }
 
       const targetFiles = [
-        ...collectFiles(join(REPO_ROOT, "web", "src")),
-        ...collectFiles(join(REPO_ROOT, "web", "functions")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "web", "src")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "web", "functions")),
         ...TEN_TEMPLATES.flatMap((tpl) =>
-          collectFiles(join(REPO_ROOT, "templates", tpl, "src"))
+          collectHumanizationFiles(join(REPO_ROOT, "templates", tpl, "src"))
         ),
-        ...collectFiles(join(REPO_ROOT, "scripts")),
-        ...collectFiles(join(REPO_ROOT, "tests"), {
-          excludeBasenames: new Set(["copy-humanization.test.mjs"]),
-        }),
-        ...collectFiles(join(REPO_ROOT, "infra")),
-        ...collectFiles(join(REPO_ROOT, "workflows")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "scripts")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "tests")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "infra")),
+        ...collectHumanizationFiles(join(REPO_ROOT, "workflows")),
+        ...collectHumanizationFiles(join(REPO_ROOT, ".github", "workflows")),
         ...explicitTargets,
       ];
 
@@ -174,12 +101,7 @@ test("T55 (Seam 2): Humanización 100%, UX Diagram-First +40 y 4 Capturas WebP R
 
       assert.ok(targetFiles.length > 30, "Debe escanear los archivos fuente reales del repo");
 
-      const violations = [];
-      for (const filePath of targetFiles) {
-        const rel = relative(REPO_ROOT, filePath);
-        const content = readFileSync(filePath, "utf8");
-        violations.push(...findForbiddenInText(content, rel));
-      }
+      const violations = scanFilesForHumanization(targetFiles, { repoRoot: REPO_ROOT });
 
       assert.equal(
         violations.length,
@@ -195,15 +117,7 @@ test("T55 (Seam 2): Humanización 100%, UX Diagram-First +40 y 4 Capturas WebP R
   await t.test(
     "2. web/ compila con 0 JS de negocio, 0 frases prohibidas en HTML y diagramas SVG en Hero, BeforeAfter, InteractiveFunnel y RoiCalculator",
     async () => {
-      const buildRes = spawnSync("npm", ["--prefix", "web", "run", "build"], {
-        cwd: REPO_ROOT,
-        encoding: "utf8",
-      });
-      assert.equal(
-        buildRes.status,
-        0,
-        `El build de web/ falló:\n${buildRes.stderr}\n${buildRes.stdout}`
-      );
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
       assert.ok(existsSync(DIST_HTML), "web/dist/index.html debe existir tras el build");
 
       const html = readFileSync(DIST_HTML, "utf8");
@@ -219,7 +133,7 @@ test("T55 (Seam 2): Humanización 100%, UX Diagram-First +40 y 4 Capturas WebP R
       assert.equal(report.jsBytes, 0, "Debe tener 0 bytes de JS de negocio");
       assert.equal(report.consentLoaderCount, 1, "Debe conservar exactamente 1 consent loader");
 
-      const htmlViolations = findForbiddenInText(html, "web/dist/index.html");
+      const htmlViolations = collectHumanizationHits(html, "web/dist/index.html");
       assert.equal(
         htmlViolations.length,
         0,

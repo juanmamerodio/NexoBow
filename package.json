@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:templates": "node scripts/run-template-tests.mjs",
+    "check": "npm test && npm run test:templates && node scripts/audit-site.mjs web",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
     "lead-to-live": "node scripts/lead-to-live.mjs",
     "scout-lead": "node scripts/scout-lead.mjs",
     "generate-fiche": "node scripts/generate-client-fiche.mjs",
