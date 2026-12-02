@@ -48,3 +48,19 @@ Cuando Google solicite **verificación por video** (grabación continua sin cort
 - [ ] Copiar el **enlace directo para solicitar reseñas** desde el panel de GBP (`Pedir reseñas`) y enviarlo por WhatsApp a cada prestador 7 días después de publicar su web en producción.
 - [ ] Verificar consistencia exacta entre GBP y el bloque JSON-LD `ProfessionalService` de `https://nexobow.site/`.
 - [ ] Conectar Google Search Console mediante `PUBLIC_GOOGLE_SITE_VERIFICATION` o registro DNS TXT en Cloudflare para `nexobow.site` y enviar `https://nexobow.site/sitemap.xml`.
+
+---
+
+## 6. Cierre Guiado por Wizard y Preflight (Ticket #64)
+
+Para completar las acciones exclusivas de tu cuenta sin exponer credenciales en el repositorio ni reconectar integraciones legacy (`gsheets` ni `gcalendar`, ya que desde Ticket #63 el embudo opera directo sobre Supabase):
+
+1. Verificá primero el estado local sin red mediante:
+   ```bash
+   npm run check:prod -- --dry-run
+   ```
+2. Ejecutá el asistente interactivo desde la raíz del proyecto para cargar credenciales en Cloudflare Pages (`nexobow-previews`), confirmar la migración SQL (`20261121000000_active_clients_and_autonomous_events.sql` en `henpyuwguwvflhgbxmvn`), registrar `PUBLIC_GOOGLE_SITE_VERIFICATION` si verificás Search Console por meta tag y cerrar los pendientes de GBP:
+   ```bash
+   bash scripts/wizard-prod-setup.sh
+   ```
+3. Una vez verificada la ficha de Área de Servicio y enviado `https://nexobow.site/sitemap.xml`, marcá los ítems de la sección 5 y volvé a validar con `npm run check:prod -- --dry-run`.

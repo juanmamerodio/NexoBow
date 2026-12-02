@@ -1,8 +1,8 @@
 # 68: Code-Splitting en `/admin` (`React.lazy`) & Optimización de Bundle Vite
 
-**What to build:** Eliminar la advertencia actual de Vite (`AdminApp.js 607.25 kB > 500 kB`, 2.114 módulos transformados) aplicando `React.lazy()` + `<Suspense>` en `web/src/components/admin/AdminApp.tsx` sobre las 8 vistas del cockpit (`CockpitView`, `CrmView`, `ClientsView`, `FinanceView`, `ScheduleView`, `VideosView`, `HabitsView`, `SettingsView`) y configurando `build.rollupOptions.output.manualChunks` en `web/astro.config.mjs` (separando `react-vendor` y `supabase-vendor`), manteniendo estrictamente **`0` bytes de JS de negocio** en toda la landing pública (`web/dist/index.html`, `/terminos/`, `/privacidad/`, `/solicitud-enviada/`, `/baja-email/`).
+**What to build:** Eliminar la advertencia actual de Vite (`AdminApp.js 607.25 kB > 500 kB`, 2.114 módulos transformados) aplicando `React.lazy()` + `<Suspense>` en `web/src/components/admin/AdminApp.tsx` sobre las 8 vistas del cockpit (`CockpitView`, `CrmView`, `ClientsView`, `FinanceView`, `ScheduleView`, `VideosView`, `HabitsView`, `SettingsView`) —conservando esos identificadores exactos en `AdminApp.tsx` para mantener 100% retrocompatibilidad con los contratos de ruteo validados por `tests/admin-*.test.mjs`— y configurando `build.rollupOptions.output.manualChunks` en `web/astro.config.mjs` (separando `react-vendor` y `supabase-vendor`), manteniendo estrictamente **`0` bytes de JS de negocio** en toda la landing pública (`web/dist/index.html`, `/terminos/`, `/privacidad/`, `/solicitud-enviada/`, `/baja-email/`).
 
-**Blocked by:** None (can start immediately; mejora de rendimiento de `/admin` y tiempos de compilación).
+**Blocked by:** 67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos & CI Guardrails (secuencia acelerada `#63 → #64 → #67 → #65 → #66 → #68`).
 
 **Status:** ready-for-agent
 

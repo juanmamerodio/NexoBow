@@ -94,8 +94,8 @@
 ## Frente J — Operación Continua Post-Escuela, Mejora Continua Supabase, Higiene Legal/TDD & Velocidad (`spec-frente-j.md` · `#63`–`#69`)
 > Generado tras auditoría integral, Mesa Chica, revisión `/tdd` y `/retro` (2026-11-30). Mantiene Gate 0 en `$0` gasto fijo. Secuencia de ejecución aprobada: `#63 → #64 → #67 → #65 → #66 → #68 → #69`.
 - [x] [63: Mejora Continua en Supabase (`continuous-improvement` & `lead-lifecycle`) y Purga TTL Legal 7d (`P0`)](./scratch/nexobow-v2/issues/63-supabase-continuous-improvement-and-ttl-purge.md) (`done`)
-- [ ] [64: Preflight de Producción (`.env`, Cloudflare Secrets, Supabase, GBP) & Alineación de Demos (`P0`)](./scratch/nexobow-v2/issues/64-prod-activation-env-supabase-gbp-and-demo-alignment.md) (`ready-for-agent`)
-- [ ] [65: Modo Continuo Post-Escuela en `/admin/calendar` & Metas Operativas en Cockpit (`P1`)](./scratch/nexobow-v2/issues/65-fulltime-post-school-schedule-and-daily-ops-cockpit.md) (`ready-for-agent`)
+- [x] [64: Preflight de Producción (`.env`, Cloudflare Secrets, Supabase, GBP) & Alineación de Demos (`P0`)](./scratch/nexobow-v2/issues/64-prod-activation-env-supabase-gbp-and-demo-alignment.md) (`done` — código/preflight listo; falta aplicar migración SQL y secrets opcionales)
+- [x] [65: Modo Continuo Post-Escuela en `/admin/calendar` & Metas Operativas en Cockpit (`P1`)](./scratch/nexobow-v2/issues/65-fulltime-post-school-schedule-and-daily-ops-cockpit.md) (`cancelled` — escuela finalizada, operación full-time directa)
 - [ ] [66: Blindaje Legal Mesa Chica (CUIT/ARCA, Transferencia Internacional Art. 12 y Anexo DPA Tier 2) (`P1`)](./scratch/nexobow-v2/issues/66-legal-compliance-cuit-dpa-and-international-transfers.md) (`ready-for-agent`)
 - [ ] [67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos, Desacoplamiento de Regex & CI Guardrails (`P1`)](./scratch/nexobow-v2/issues/67-tdd-test-speed-shared-helpers-and-ci-guardrails.md) (`ready-for-agent`)
 - [ ] [68: Code-Splitting en `/admin` (`React.lazy`) & Optimización de Bundle Vite (`P2`)](./scratch/nexobow-v2/issues/68-admin-bundle-code-splitting-and-lucide-optimization.md) (`ready-for-agent`)

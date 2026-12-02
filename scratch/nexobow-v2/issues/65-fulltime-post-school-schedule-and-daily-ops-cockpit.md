@@ -1,8 +1,8 @@
 # 65: Modo Continuo Post-Escuela en `/admin/calendar` & Metas Operativas en Cockpit
 
-**What to build:** Adaptar `/admin/calendar` y el Cockpit Diario (`/admin`) al nuevo ritmo continuo del fundador tras finalizar la escuela: agregar `FULLTIME_GROWTH_PRESET` y `seedSchedulePreset(presetId)` en `web/src/lib/schedule.ts` (bloques L–V equilibrando Prospección Maps + Zoho/WA, Seguimiento de Hot-Leads, Entregas 72h, Deep Work Técnico y AlayNow) preservando total retrocompatibilidad con `SCHOOL_AND_PROSPECTING_PRESET`, añadir selector de preset en `ScheduleView.tsx` y sumar un bloque de metas diarias operativas (`10 links Maps/día`, `Hot-Leads sin responder = 0`, `Entregas <24h`) en `CockpitView.tsx` bajo Verdad Única `{ data, isOffline }`.
+**What to build:** Adaptar `/admin/calendar` y el Cockpit Diario (`/admin`) al nuevo ritmo continuo del fundador tras finalizar la escuela: agregar `FULLTIME_GROWTH_PRESET` (`08:30–19:30` L–V, `0` solapamientos: `08:30–09:00` Arranque/Cockpit, `09:00–11:00` Prospección Maps + Zoho/WA, `11:00–12:30` Hot-Leads & Consultorías, `14:00–17:00` Entregas 72h & Deep Work, `17:15–18:30` AlayNow Mar/Jue y Seguimiento TTL 48h/Cierre Lun/Mié/Vie, `18:30–19:30` Gym & Personal) y `seedSchedulePreset(presetId, customClient)` idempotente en `web/src/lib/schedule.ts` preservando total retrocompatibilidad con `SCHOOL_AND_PROSPECTING_PRESET` y `seedSchoolAndProspectingSchedule`, añadir selector de preset en `ScheduleView.tsx` y sumar un bloque compacto de 3 metas diarias operativas fijas (`10 leads nuevos/día`, `0 Hot-Leads sin seguimiento`, `0 entregas 72h en alerta (<24h)`) en `web/src/lib/cockpit.ts` y `CockpitView.tsx` calculadas 100% desde Supabase real bajo Verdad Única `{ data, isOffline }`.
 
-**Blocked by:** None (can start immediately; responde directamente al cambio operativo del fundador el 2026-11-30).
+**Blocked by:** 67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos & CI Guardrails (secuencia acelerada `#63 → #64 → #67 → #65`).
 
 **Status:** ready-for-agent
 

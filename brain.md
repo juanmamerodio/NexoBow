@@ -171,7 +171,7 @@ agency-factory/
 ## 7. Filosofía de Negocio y Presupuesto (< 10 USD/mes)
 
 NexoBow opera bajo **Gate `$0` gasto fijo** hasta facturar los primeros Setups Tier 1:
-* **Antigravity (Google AI Pro — CLI `1.5.20` / Desktop `2.36.0`):** **Gemini 4 Hydrogen** para generación veloz de componentes/diffs y **Gemini 4 Neon** para orquestación, arquitectura y revisión compleja *(rotación oficial de modelos 30 Nov 2026)*.
+* **Antigravity (Google AI Pro — CLI `1.5.22` / Desktop `2.36.0`):** **Gemini 4 Hydrogen** para generación veloz de componentes/diffs y **Gemini 4 Neon** para orquestación, arquitectura y revisión compleja *(rotación oficial de modelos 30 Nov 2026)*.
 * **Infraestructura Gate 0 (`$0/mes`):** Cloudflare Pages + Edge Functions (`web/functions/api/`), Supabase Free Tier (8 tablas con RLS estricto), Zoho Mail SMTP + Resend Free Tier, Google Maps / Serper y ElevenLabs Starter.
 * **Motor Gate 1 (activable en 1 comando tras cobrar Tier 1/2):** VPS Hetzner Zero-Trust con `n8n 2.0` (Draft/Publish & Task Runners), `Postgres 16` + `Redis 7` en `data-tier` interna y **Meta Cloud API Oficial (WABA Embedded Signup + Coexistence)**.
 * **OpenCode + OpenRouter (opcional):** Créditos acotados para tareas auxiliares offline.

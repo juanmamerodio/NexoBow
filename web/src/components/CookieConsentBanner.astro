@@ -99,7 +99,7 @@ const gaMeasurementId = (import.meta.env.PUBLIC_GA_MEASUREMENT_ID || "").trim();
       var href = link.getAttribute("href") || "";
       if (href.indexOf("wa.me/") !== -1) {
         gtag("event", "contact_whatsapp", { event_category: "conversion" });
-      } else if (href.indexOf("preview.nexobow.site") !== -1 || href.indexOf("demo-nutri-sofia.pages.dev") !== -1) {
+      } else if (href.indexOf("preview.nexobow.site") !== -1) {
         gtag("event", "view_demo", { event_category: "engagement" });
       }
     });

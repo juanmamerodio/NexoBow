@@ -195,4 +195,37 @@ test("T-WEB-04: Suite E2E Rebranding Soft-Obsidian y Funnel de 12 Secciones en w
     assert.match(fnCode, /\bslug,/);
     assert.doesNotMatch(fnCode, /lead_funnel_status|lead_response_status|business_name/);
   });
+
+  await t.test("7. Catálogo alineado en HTML compilado (9 demos bajo preview.nexobow.site, paleta Obsidian Authority v2.0.0 y 0 demo-nutri-sofia.pages.dev)", () => {
+    assert.doesNotMatch(
+      html,
+      /demo-nutri-sofia\.pages\.dev/i,
+      "web/dist/index.html no debe contener referencias al proyecto muerto demo-nutri-sofia.pages.dev"
+    );
+
+    const activeDemos = [
+      "demo-nutricionista",
+      "demo-dermatologia",
+      "demo-clinica",
+      "demo-abogado",
+      "demo-deportes",
+      "demo-corporativo",
+      "demo-tech",
+      "demo-producto",
+      "demo-construccion",
+    ];
+    for (const slug of activeDemos) {
+      assert.match(
+        html,
+        new RegExp(`https://preview\\.nexobow\\.site/${slug}/`),
+        `El HTML compilado debe enlazar a https://preview.nexobow.site/${slug}/`
+      );
+    }
+
+    assert.match(
+      html,
+      /Obsidian Authority[\s\S]{0,1400}?#f6f6f4[\s\S]{0,300}?#111111[\s\S]{0,300}?#f7f788/i,
+      "Obsidian Authority (#04) debe mostrar la paleta v2.0.0 [#f6f6f4, #111111, #f7f788]"
+    );
+  });
 });
