@@ -487,8 +487,8 @@ test("T43: Videos Alaynow: Pipeline Editorial de Contenido YouTube", async (t) =
       // Validar integración en AdminApp.tsx
       assert.match(
         appCode,
-        /import\s*\{\s*VideosView\s*\}\s*from\s*"\.\/views\/VideosView"/i,
-        "AdminApp.tsx debe importar VideosView"
+        /import\(\s*"\.\/views\/VideosView"\s*\)/i,
+        "AdminApp.tsx debe importar VideosView de forma diferida"
       );
       assert.match(
         appCode,

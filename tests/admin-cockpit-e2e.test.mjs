@@ -1,7 +1,7 @@
 // tests/admin-cockpit-e2e.test.mjs — Suite de Integración Punta a Punta, Settings & Verificación 0-JS (Ticket 46)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +11,56 @@ import {
 } from "./helpers/web-dist.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function assertPublicPageZeroJs(auditHtmlDocument, relPage, { exactConsentLoader = false } = {}) {
+  const pagePath = join(WEB_DIST_DIR, relPage);
+  assert.ok(existsSync(pagePath), `Debe existir la página pública compilada ${relPage}`);
+  const html = readFileSync(pagePath, "utf8");
+  const report = auditHtmlDocument(html, {
+    mode: "web",
+    distDir: WEB_DIST_DIR,
+    requireWhatsappCta: false,
+  });
+
+  assert.equal(
+    report.ok,
+    true,
+    `Auditoría fallida en ${relPage}: ${report.errors.join("; ")}`
+  );
+  assert.equal(
+    report.executableScriptCount,
+    0,
+    `${relPage} debe tener exactamente 0 scripts ejecutables de negocio`
+  );
+  assert.equal(
+    report.jsBytes,
+    0,
+    `${relPage} debe tener 0 bytes de JS de negocio`
+  );
+  if (exactConsentLoader) {
+    assert.equal(
+      report.consentLoaderCount,
+      1,
+      `${relPage} debe incluir únicamente 1 cargador aislado de consentimiento`
+    );
+  } else {
+    assert.ok(
+      report.consentLoaderCount <= 1,
+      `${relPage} puede incluir como máximo 1 cargador aislado de consentimiento`
+    );
+  }
+  assert.doesNotMatch(
+    html,
+    /<script\b[^>]*src=["'][^"']*googletagmanager\.com\/gtag\/js/i,
+    `No debe precargarse gtag.js sin consentimiento previo en ${relPage}`
+  );
+  assert.doesNotMatch(
+    html,
+    /\/_astro\/[^"']*\.js/i,
+    `${relPage} no debe referenciar ni precargar chunks JS del panel administrativo`
+  );
+  return html;
+}
 
 test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS", async (t) => {
   // -------------------------------------------------------------
@@ -363,39 +413,8 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
         "web/dist/admin/clients/index.html debe generarse en el build"
       );
 
-      const html = readFileSync(webDistPath, "utf8");
       const { auditHtmlDocument } = await import("../scripts/audit-site.mjs");
-      const report = auditHtmlDocument(html, {
-        mode: "web",
-        distDir: WEB_DIST_DIR,
-        requireWhatsappCta: false,
-      });
-
-      assert.equal(
-        report.ok,
-        true,
-        `La landing pública web/ debe tener 0 errores de auditoría:\n${report.errors.join("\n")}`
-      );
-      assert.equal(
-        report.executableScriptCount,
-        0,
-        "La landing pública web/dist/index.html debe tener exactamente 0 scripts ejecutables de negocio en cliente"
-      );
-      assert.equal(
-        report.jsBytes,
-        0,
-        "El peso de JavaScript de negocio en web/dist/index.html debe ser exactamente 0 bytes"
-      );
-      assert.equal(
-        report.consentLoaderCount,
-        1,
-        "La landing pública debe incluir únicamente 1 cargador aislado de consentimiento"
-      );
-      assert.doesNotMatch(
-        html,
-        /<script\b[^>]*src=["'][^"']*googletagmanager\.com\/gtag\/js/i,
-        "No debe precargarse gtag.js sin consentimiento previo"
-      );
+      assertPublicPageZeroJs(auditHtmlDocument, "index.html", { exactConsentLoader: true });
 
       const adminDistPath = join(WEB_DIST_DIR, "admin", "index.html");
       if (existsSync(adminDistPath)) {
@@ -563,6 +582,91 @@ test("T46: End-to-End Integration, Settings & Verificación de Aislamiento 0-JS"
     assert.match(ticketsMd, /- \[x\] \[53:.*?\(`done`\)/, "tickets.md debe marcar el Ticket #53 como done");
     assert.match(memoryMd, /Ticket #53/i, "memory.md debe documentar el Ticket #53");
     assert.match(brainMd, /Ticket #53/i, "brain.md debe documentar el Ticket #53");
+  });
+
+  // -------------------------------------------------------------
+  // 8. Ticket #68: Code-Splitting /admin (React.lazy + manualChunks) <= 500 kB & 0 JS público
+  // -------------------------------------------------------------
+  await t.test("8. Ticket #68: Code-Splitting /admin (React.lazy + manualChunks) mantiene todos los chunks JS <= 500 kB y 0 JS en rutas públicas", async () => {
+    const MAX_CHUNK_BYTES = 500_000;
+    const ADMIN_APP_MAX_BYTES = 150_000;
+    const LAZY_VIEWS = [
+      "CockpitView",
+      "CrmView",
+      "ClientsView",
+      "FinanceView",
+      "ScheduleView",
+      "VideosView",
+      "HabitsView",
+      "SettingsView",
+    ];
+    const PUBLIC_PAGES = [
+      "index.html",
+      "terminos/index.html",
+      "privacidad/index.html",
+      "solicitud-enviada/index.html",
+      "baja-email/index.html",
+    ];
+
+    const releaseWebDistLock = acquireWebDistLock();
+    try {
+      ensureWebDistBuiltOnce({ alreadyLocked: true });
+
+      const astroDir = join(WEB_DIST_DIR, "_astro");
+      assert.ok(existsSync(astroDir), "Debe existir web/dist/_astro tras compilar web/");
+
+      const jsChunks = readdirSync(astroDir)
+        .filter((name) => name.endsWith(".js"))
+        .map((name) => ({
+          name,
+          bytes: statSync(join(astroDir, name)).size,
+        }));
+
+      assert.ok(jsChunks.length > 0, "Debe haber chunks JS generados para /admin en web/dist/_astro/");
+
+      // Aserción 1: Presupuesto Vite <= 500 kB (500_000 bytes)
+      const oversized = jsChunks.filter((chunk) => chunk.bytes > MAX_CHUNK_BYTES);
+      assert.equal(
+        oversized.length,
+        0,
+        `Ningún chunk JS en web/dist/_astro/ puede superar 500 kB (${MAX_CHUNK_BYTES} B). Excedidos: ${oversized
+          .map((c) => `${c.name} (${(c.bytes / 1000).toFixed(2)} kB)`)
+          .join(", ")}`
+      );
+
+      // Aserción 2: AdminApp liviano + manualChunks (react-vendor, supabase-vendor)
+      const adminAppChunks = jsChunks.filter((c) => /^AdminApp\..+\.js$/.test(c.name));
+      assert.ok(adminAppChunks.length > 0, "Debe existir al menos un chunk AdminApp.*.js en web/dist/_astro/");
+      for (const adminAppChunk of adminAppChunks) {
+        assert.ok(
+          adminAppChunk.bytes < ADMIN_APP_MAX_BYTES,
+          `${adminAppChunk.name} debe pesar < ${(ADMIN_APP_MAX_BYTES / 1000).toFixed(0)} kB tras lazy loading (actual: ${(
+            adminAppChunk.bytes / 1000
+          ).toFixed(2)} kB)`
+        );
+      }
+
+      const reactVendorChunk = jsChunks.find((c) => /^react-vendor\..+\.js$/.test(c.name));
+      assert.ok(reactVendorChunk, "Debe existir el chunk manual react-vendor.*.js");
+
+      const supabaseVendorChunk = jsChunks.find((c) => /^supabase-vendor\..+\.js$/.test(c.name));
+      assert.ok(supabaseVendorChunk, "Debe existir el chunk manual supabase-vendor.*.js");
+
+      // Aserción 3: 8 vistas lazy divididas
+      for (const viewName of LAZY_VIEWS) {
+        const viewChunkRe = new RegExp(`^${viewName}\\..+\\.js$`);
+        const found = jsChunks.find((c) => viewChunkRe.test(c.name));
+        assert.ok(found, `Debe existir el chunk lazy independiente para ${viewName} (${viewName}.*.js)`);
+      }
+
+      // Aserción 4: 0 JS de negocio ni modulepreload hacia /_astro/*.js en las 5 rutas públicas
+      const { auditHtmlDocument } = await import("../scripts/audit-site.mjs");
+      for (const relPage of PUBLIC_PAGES) {
+        assertPublicPageZeroJs(auditHtmlDocument, relPage);
+      }
+    } finally {
+      releaseWebDistLock();
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 // web/src/components/admin/AdminApp.tsx — Router & Enrutador Principal del Cockpit React
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
   getBrowserSupabaseClient,
   getAdminOwnerEmail,
@@ -8,18 +8,40 @@ import {
 } from "../../lib/supabase";
 import { AdminLayout } from "./AdminLayout";
 import { LoginView } from "./LoginView";
-import { CrmView } from "./views/CrmView";
-import { ClientsView } from "./views/ClientsView";
-import { FinanceView } from "./views/FinanceView";
-import { ScheduleView } from "./views/ScheduleView";
-import { VideosView } from "./views/VideosView";
-import { HabitsView } from "./views/HabitsView";
-import { CockpitView } from "./views/CockpitView";
-import { SettingsView } from "./views/SettingsView";
 import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+
+const CockpitView = lazy(() => import("./views/CockpitView").then((m) => ({ default: m.CockpitView })));
+const CrmView = lazy(() => import("./views/CrmView").then((m) => ({ default: m.CrmView })));
+const ClientsView = lazy(() => import("./views/ClientsView").then((m) => ({ default: m.ClientsView })));
+const FinanceView = lazy(() => import("./views/FinanceView").then((m) => ({ default: m.FinanceView })));
+const ScheduleView = lazy(() => import("./views/ScheduleView").then((m) => ({ default: m.ScheduleView })));
+const VideosView = lazy(() => import("./views/VideosView").then((m) => ({ default: m.VideosView })));
+const HabitsView = lazy(() => import("./views/HabitsView").then((m) => ({ default: m.HabitsView })));
+const SettingsView = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
+
+const AdminViewFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="min-h-[320px] rounded-2xl border flex items-center justify-center font-mono text-xs"
+    style={{
+      backgroundColor: "#0B0D12",
+      borderColor: "#1A1D26",
+      color: "#E3D9FC",
+    }}
+  >
+    <div className="flex flex-col items-center gap-3">
+      <div
+        className="w-6 h-6 border-2 rounded-full animate-spin"
+        style={{ borderColor: "#BF40FA", borderTopColor: "transparent" }}
+      />
+      <span>Cargando vista del panel...</span>
+    </div>
+  </div>
+);
 
 export const AdminApp: React.FC = () => {
   const [user, setUser] = useState<AdminUser | null>(null);
@@ -182,25 +204,27 @@ export const AdminApp: React.FC = () => {
       onSignOut={handleSignOut}
     >
       {/* Contenido según la sub-ruta */}
-      {currentPath === "/admin" || currentPath === "/admin/" ? (
-        <CockpitView user={authorizedUser} onNavigate={navigate} />
-      ) : currentPath === "/admin/crm" || currentPath === "/admin/crm/" ? (
-        <CrmView onNavigate={navigate} />
-      ) : currentPath === "/admin/clients" || currentPath === "/admin/clients/" ? (
-        <ClientsView onNavigate={navigate} />
-      ) : currentPath === "/admin/finances" || currentPath === "/admin/finances/" ? (
-        <FinanceView onNavigate={navigate} />
-      ) : currentPath === "/admin/calendar" || currentPath === "/admin/calendar/" ? (
-        <ScheduleView onNavigate={navigate} />
-      ) : currentPath === "/admin/alaynow" || currentPath === "/admin/alaynow/" ? (
-        <VideosView onNavigate={navigate} />
-      ) : currentPath === "/admin/habits" || currentPath === "/admin/habits/" ? (
-        <HabitsView onNavigate={navigate} />
-      ) : currentPath === "/admin/settings" || currentPath === "/admin/settings/" ? (
-        <SettingsView user={authorizedUser} onNavigate={navigate} />
-      ) : (
-        <ModulePlaceholderView currentPath={currentPath} />
-      )}
+      <Suspense fallback={<AdminViewFallback />}>
+        {currentPath === "/admin" || currentPath === "/admin/" ? (
+          <CockpitView user={authorizedUser} onNavigate={navigate} />
+        ) : currentPath === "/admin/crm" || currentPath === "/admin/crm/" ? (
+          <CrmView onNavigate={navigate} />
+        ) : currentPath === "/admin/clients" || currentPath === "/admin/clients/" ? (
+          <ClientsView onNavigate={navigate} />
+        ) : currentPath === "/admin/finances" || currentPath === "/admin/finances/" ? (
+          <FinanceView onNavigate={navigate} />
+        ) : currentPath === "/admin/calendar" || currentPath === "/admin/calendar/" ? (
+          <ScheduleView onNavigate={navigate} />
+        ) : currentPath === "/admin/alaynow" || currentPath === "/admin/alaynow/" ? (
+          <VideosView onNavigate={navigate} />
+        ) : currentPath === "/admin/habits" || currentPath === "/admin/habits/" ? (
+          <HabitsView onNavigate={navigate} />
+        ) : currentPath === "/admin/settings" || currentPath === "/admin/settings/" ? (
+          <SettingsView user={authorizedUser} onNavigate={navigate} />
+        ) : (
+          <ModulePlaceholderView currentPath={currentPath} />
+        )}
+      </Suspense>
     </AdminLayout>
   );
 };
