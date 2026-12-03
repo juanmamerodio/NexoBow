@@ -10,6 +10,8 @@ import {
   WEB_DIR,
   WEB_DIST_DIR,
 } from "./helpers/web-dist.mjs";
+import { collectHumanizationHits } from "./helpers/humanization-guards.mjs";
+import { loadWebSiteConfig } from "../scripts/check-prod-readiness.mjs";
 
 const DIST_DIR = WEB_DIST_DIR;
 
@@ -39,6 +41,16 @@ function stripTags(html) {
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function extractSectionById(html, sectionId) {
+  const startMatch = html.match(
+    new RegExp(`<section\\b[^>]*\\bid=["']${sectionId}["'][^>]*>`, "i")
+  );
+  if (!startMatch || startMatch.index === undefined) return "";
+  const afterStart = html.slice(startMatch.index);
+  const endIdx = afterStart.indexOf("</section>");
+  return endIdx === -1 ? afterStart : afterStart.slice(0, endIdx + "</section>".length);
 }
 
 test("T54 (Seam 1): Marco Legal, Cookies + GA4 Condicional, SEO de Marca +40 & Google Business Profile", async (t) => {
@@ -486,6 +498,156 @@ test("T54 (Seam 1): Marco Legal, Cookies + GA4 Condicional, SEO de Marca +40 & G
       assert.match(checklistDoc, /\/api\/ping/);
       assert.match(checklistDoc, /Turnstile/i);
       assert.match(checklistDoc, /rotaci[oó]n/i);
+    }
+  );
+
+  await t.test(
+    "8. Ticket #66 (Seam 5): Campos fiscales opcionales (sin CUIT ficticio), Transferencia Internacional Art. 12, Anexo DPA Art. 25 y No-Diagnóstico (107/911)",
+    () => {
+      const { site } = loadWebSiteConfig(join(WEB_DIR, "src", "config.ts"));
+      assert.equal(typeof site.legalTaxId, "string", "SITE.legalTaxId debe existir como string");
+      assert.equal(site.legalTaxId, "", "SITE.legalTaxId debe iniciar vacío sin CUIT ficticio");
+      assert.equal(
+        typeof site.legalFiscalCondition,
+        "string",
+        "SITE.legalFiscalCondition debe existir como string"
+      );
+      assert.equal(
+        site.legalFiscalCondition,
+        "",
+        "SITE.legalFiscalCondition debe iniciar vacío mientras ARCA esté en trámite"
+      );
+      assert.match(site.legalAddress, /Campana/);
+      assert.match(site.legalAddress, /Provincia de Buenos Aires/);
+      assert.match(site.legalAddress, /República Argentina/);
+
+      const terminosHtml = readFileSync(TERMINOS_HTML, "utf8");
+      const terminosText = stripTags(terminosHtml);
+      const terminosAudit = auditHtmlDocument(terminosHtml, {
+        mode: "web",
+        distDir: DIST_DIR,
+        requireWhatsappCta: false,
+      });
+      assert.equal(terminosAudit.ok, true, `Auditoría fallida en /terminos/: ${terminosAudit.errors.join("; ")}`);
+      assert.equal(terminosAudit.executableScriptCount, 0);
+      assert.equal(terminosAudit.jsBytes, 0);
+
+      assert.match(terminosText, /Juanma Merodio/);
+      assert.match(terminosText, /Campana,\s*Provincia de Buenos Aires,\s*República Argentina/);
+      assert.doesNotMatch(terminosText, /\b(20|23|24|27|30|33|34)-?\d{8}-?\d\b/);
+      assert.doesNotMatch(terminosText, /XX-XXXXXXXX-X/i);
+      assert.doesNotMatch(terminosText, /00-00000000-0/);
+      assert.doesNotMatch(terminosText, /\bCUIT\s*:/i);
+      assert.doesNotMatch(terminosText, /Condición fiscal\s*:/i);
+
+      assert.match(terminosHtml, /href=["']#anexo-dpa["']/i, "Debe enlazar #anexo-dpa en el índice");
+      const dpaSection = extractSectionById(terminosHtml, "anexo-dpa");
+      assert.ok(dpaSection, "Debe existir <section id='anexo-dpa'> en /terminos/");
+      const dpaText = stripTags(dpaSection);
+      assert.match(dpaText, /Encargado de Tratamiento/i);
+      assert.match(dpaText, /(Art\.|Artículo)\s*25/i);
+      assert.match(dpaText, /25\.326/);
+      assert.match(dpaText, /Responsable del tratamiento/i);
+      assert.match(dpaText, /NexoBow Autonomous|Tier 2/i);
+      assert.match(dpaText, /instrucciones.*prestador/i);
+      assert.match(dpaText, /aislamiento|red interna/i);
+      assert.match(dpaText, /prohibido[\s\S]*pacientes[\s\S]*entrenar modelos/i);
+      assert.match(dpaText, /(devolución|supresión).*baja/i);
+      assert.match(
+        dpaSection,
+        /href=["']\/privacidad\/#transferencia-internacional["']/i,
+        "#anexo-dpa debe enlazar /privacidad/#transferencia-internacional"
+      );
+
+      assert.match(terminosHtml, /href=["']#no-diagnostico["']/i, "Debe enlazar #no-diagnostico en el índice");
+      const noDiagSection = extractSectionById(terminosHtml, "no-diagnostico");
+      assert.ok(noDiagSection, "Debe existir <section id='no-diagnostico'> en /terminos/");
+      const noDiagText = stripTags(noDiagSection);
+      assert.match(noDiagText, /no emite diagnósticos médicos/i);
+      assert.match(noDiagText, /asesoramiento.*legal|dictámenes legales/i);
+      assert.match(noDiagText, /administrativ/i);
+      assert.match(noDiagText, /WhatsApp/i);
+      assert.match(noDiagText, /\b107\b/);
+      assert.match(noDiagText, /\b911\b/);
+      assert.match(noDiagText, /contacto humano directo/i);
+
+      assert.deepEqual(
+        collectHumanizationHits(terminosHtml, "web/dist/terminos/index.html"),
+        [],
+        "/terminos/ no debe contener expresiones prohibidas"
+      );
+
+      const privacidadHtml = readFileSync(PRIVACIDAD_HTML, "utf8");
+      const privacidadText = stripTags(privacidadHtml);
+      const privacidadAudit = auditHtmlDocument(privacidadHtml, {
+        mode: "web",
+        distDir: DIST_DIR,
+        requireWhatsappCta: false,
+      });
+      assert.equal(privacidadAudit.ok, true, `Auditoría fallida en /privacidad/: ${privacidadAudit.errors.join("; ")}`);
+      assert.equal(privacidadAudit.executableScriptCount, 0);
+      assert.equal(privacidadAudit.jsBytes, 0);
+
+      assert.match(privacidadText, /Juanma Merodio/);
+      assert.match(privacidadText, /Campana,\s*Provincia de Buenos Aires,\s*República Argentina/);
+      assert.doesNotMatch(privacidadText, /\b(20|23|24|27|30|33|34)-?\d{8}-?\d\b/);
+      assert.doesNotMatch(privacidadText, /XX-XXXXXXXX-X/i);
+      assert.doesNotMatch(privacidadText, /00-00000000-0/);
+      assert.doesNotMatch(privacidadText, /\bCUIT\s*:/i);
+      assert.doesNotMatch(privacidadText, /Condición fiscal\s*:/i);
+
+      assert.match(
+        privacidadHtml,
+        /href=["']#transferencia-internacional["']/i,
+        "Debe enlazar #transferencia-internacional en el índice"
+      );
+      const transferSection = extractSectionById(privacidadHtml, "transferencia-internacional");
+      assert.ok(
+        transferSection,
+        "Debe existir <section id='transferencia-internacional'> en /privacidad/"
+      );
+      const transferText = stripTags(transferSection);
+      assert.match(transferText, /(Art\.|Artículo)\s*12/i);
+      assert.match(transferText, /25\.326/);
+      assert.match(transferText, /60-E\/2016/);
+      assert.match(transferText, /cláusulas contractuales tipo/i);
+
+      assert.match(transferSection, /tabindex=["']0["']/i);
+      assert.match(transferSection, /role=["']region["']/i);
+      assert.match(transferSection, /aria-labelledby=["'][^"']+["']/i);
+      assert.match(transferSection, /<table\b/i);
+      assert.match(transferSection, /<caption\b/i);
+      assert.match(transferSection, /<thead\b/i);
+      assert.match(transferSection, /scope=["']col["']/i);
+      assert.match(transferSection, /scope=["']row["']/i);
+
+      for (const subprocessor of [
+        "Cloudflare",
+        "Supabase",
+        "AWS",
+        "Zoho",
+        "Resend",
+        "Meta Cloud API",
+        "ElevenLabs",
+        "Hetzner",
+      ]) {
+        assert.ok(
+          transferText.includes(subprocessor),
+          `#transferencia-internacional debe declarar al subprocesador ${subprocessor}`
+        );
+      }
+
+      assert.match(
+        transferSection,
+        /href=["']\/terminos\/#anexo-dpa["']/i,
+        "#transferencia-internacional debe enlazar /terminos/#anexo-dpa"
+      );
+
+      assert.deepEqual(
+        collectHumanizationHits(privacidadHtml, "web/dist/privacidad/index.html"),
+        [],
+        "/privacidad/ no debe contener expresiones prohibidas"
+      );
     }
   );
 });

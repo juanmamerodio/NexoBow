@@ -3,11 +3,14 @@ import Layout from "../layouts/Layout.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { SITE } from "../config";
+
+const legalTaxId = SITE.legalTaxId.trim();
+const legalFiscalCondition = SITE.legalFiscalCondition.trim();
 ---
 
 <Layout
   title="Términos y Condiciones | NexoBow"
-  description="Términos y Condiciones del servicio de páginas web y turnos por WhatsApp de NexoBow: prueba de 7 días, propiedad intelectual, Política de Reembolsos y Política de Débito Automático en Argentina."
+  description="Términos y Condiciones del servicio de páginas web y turnos por WhatsApp de NexoBow: prueba de 7 días, propiedad intelectual, Reembolsos, Débito Automático, Anexo DPA (Art. 25 Ley 25.326) y No-Diagnóstico Médico (107/911)."
   canonicalPath="/terminos/"
 >
   <Header />
@@ -21,12 +24,22 @@ import { SITE } from "../config";
         Términos y Condiciones de Servicio
       </h1>
       <p class="mt-4 text-base leading-relaxed text-[#E3D9FC]/85">
-        Este documento regula la prestación de servicios digitales de <strong>{SITE.name}</strong> (titular: <strong>Juanma Merodio</strong>, correo oficial{" "}
-        <a href={`mailto:${SITE.email}`} class="text-[#E3D9FC] underline decoration-[#BF40FA]/70 underline-offset-2 hover:text-[#BF40FA]">
-          {SITE.email}
-        </a>
-        , WhatsApp {SITE.phone}). Redactado en lenguaje claro y sin letra chica para profesionales de la salud, estudios jurídicos y servicios.
+        Este documento regula la prestación de servicios digitales de <strong>{SITE.name}</strong> en un lenguaje claro y sin letra chica para profesionales de la salud, estudios jurídicos y servicios.
       </p>
+
+      <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm sm:text-base leading-relaxed text-[#E3D9FC]/85">
+        <li><strong>Titular:</strong> Juanma Merodio ({SITE.name})</li>
+        <li><strong>Domicilio operativo:</strong> {SITE.legalAddress}</li>
+        {legalTaxId && <li><strong>CUIT:</strong> {legalTaxId}</li>}
+        {legalFiscalCondition && <li><strong>Condición fiscal:</strong> {legalFiscalCondition}</li>}
+        <li>
+          <strong>Correo oficial:</strong>{" "}
+          <a href={`mailto:${SITE.email}`} class="text-[#E3D9FC] underline decoration-[#BF40FA]/70 underline-offset-2 hover:text-[#BF40FA]">
+            {SITE.email}
+          </a>
+        </li>
+        <li><strong>WhatsApp oficial:</strong> {SITE.phone}</li>
+      </ul>
 
       <nav aria-label="Secciones de Términos y Condiciones" class="mt-6 flex flex-wrap gap-2.5">
         <a href="#objeto" class="rounded-full border border-[#4928C2]/45 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-[#E3D9FC] hover:border-[#BF40FA] hover:text-[#F8F6FF] transition-colors">
@@ -44,8 +57,17 @@ import { SITE } from "../config";
         <a href="#debito-automatico" class="rounded-full border border-[#BF40FA]/50 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-[#E3D9FC] hover:border-[#BF40FA] transition-colors">
           5. Política de Débito Automático
         </a>
+        <a href="#anexo-dpa" class="rounded-full border border-[#4928C2]/55 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-[#E3D9FC] hover:border-[#BF40FA] transition-colors">
+          6. Anexo DPA (Art. 25)
+        </a>
+        <a href="#no-diagnostico" class="rounded-full border border-amber-400/50 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-300 transition-colors">
+          7. No-Diagnóstico y 107/911
+        </a>
+        <a href="#responsabilidad" class="rounded-full border border-[#4928C2]/45 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-[#E3D9FC] hover:border-[#BF40FA] hover:text-[#F8F6FF] transition-colors">
+          8. Responsabilidad
+        </a>
         <a href="#jurisdiccion" class="rounded-full border border-[#4928C2]/45 bg-[#040607] px-3.5 py-1.5 text-xs font-semibold text-[#E3D9FC] hover:border-[#BF40FA] hover:text-[#F8F6FF] transition-colors">
-          6. Jurisdicción
+          9. Jurisdicción
         </a>
       </nav>
     </div>
@@ -151,15 +173,78 @@ import { SITE } from "../config";
         </ul>
       </section>
 
+      <section id="anexo-dpa" class="scroll-mt-24 rounded-2xl border border-[#4928C2]/45 bg-[#0B0D12] p-7 sm:p-8">
+        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">
+          6. Anexo de Encargado de Tratamiento — DPA (Art. 25 Ley 25.326 · Tier 2)
+        </h2>
+        <p class="mt-3 text-base leading-relaxed text-[#E3D9FC]/85">
+          Cuando un prestador contrata <strong>NexoBow Autonomous (Tier 2)</strong> para operar el turno automatizado por WhatsApp, las partes sujetan el tratamiento de datos de agenda al régimen del <strong>Artículo 25 de la Ley N° 25.326</strong> bajo las siguientes garantías obligatorias:
+        </p>
+
+        <ul class="mt-4 list-disc space-y-2.5 pl-5 text-base leading-relaxed text-[#E3D9FC]/85">
+          <li>
+            <strong>Roles definidos:</strong> El <strong>prestador</strong> actúa en carácter de <strong>Responsable del tratamiento</strong> respecto de la relación con sus pacientes o consultantes, mientras que NexoBow interviene exclusivamente como <strong>Encargado de Tratamiento</strong> por cuenta y orden del prestador.
+          </li>
+          <li>
+            <strong>Sujeción estricta a instrucciones del prestador:</strong> NexoBow procesa mensajes operativos de agenda únicamente siguiendo las instrucciones documentadas del prestador para confirmar, recordar o reprogramar turnos y responder consultas administrativas definidas previamente, sin destinarlos a finalidades propias ni cederlos a terceros.
+          </li>
+          <li>
+            <strong>Aislamiento en red interna y minimización:</strong> Los registros operativos de turnos corren en entorno aislado sobre red interna privada sin exposición pública directa y envían al panel administrativo únicamente contadores agregados anónimos, sin centralizar historias clínicas ni datos personales de pacientes.
+          </li>
+          <li>
+            <strong>Prohibición de entrenamiento con datos de pacientes:</strong> Queda expresamente prohibido utilizar conversaciones, audios, nombres o datos de pacientes para entrenar modelos de inteligencia artificial propios o de terceros.
+          </li>
+          <li>
+            <strong>Subprocesadores y transferencia internacional:</strong> Los subprocesadores tecnológicos habilitados y sus garantías legales se rigen por lo declarado en{" "}
+            <a href="/privacidad/#transferencia-internacional" class="font-semibold text-[#E3D9FC] underline decoration-[#BF40FA]/70 underline-offset-2 hover:text-[#BF40FA]">
+              Política de Privacidad — Transferencia Internacional (Art. 12)
+            </a>
+            .
+          </li>
+          <li>
+            <strong>Devolución y supresión tras la baja:</strong> Finalizado el servicio o ante solicitud expresa, NexoBow facilita la exportación de la agenda y ejecuta la devolución o supresión definitiva de las copias operativas luego de la ventana de respaldo de 30 días corridos prevista en la Política de Privacidad, salvo obligación legal de conservación.
+          </li>
+        </ul>
+      </section>
+
+      <section id="no-diagnostico" class="scroll-mt-24 rounded-2xl border border-amber-400/45 bg-gradient-to-b from-amber-950/20 via-[#0B0D12] to-[#0B0D12] p-7 sm:p-8">
+        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">
+          7. Cláusula de No-Diagnóstico Médico ni Asesoramiento Legal y Derivación a Emergencias (107 / 911)
+        </h2>
+
+        <div class="mt-4 space-y-4 text-base leading-relaxed text-[#E3D9FC]/85">
+          <div class="border-l-2 border-amber-400/70 pl-5 py-1">
+            <h3 class="font-outfit text-lg font-bold text-[#F8F6FF]">Alcance exclusivamente administrativo</h3>
+            <p class="mt-1.5">
+              El asistente de turnos por WhatsApp y los formularios web cumplen funciones estrictamente administrativas: informan horarios, dirección del consultorio o estudio, modalidad presencial u online, requisitos de atención y coordinan o reprograman cada turno automatizado.
+            </p>
+          </div>
+
+          <div class="border-l-2 border-amber-400/70 pl-5 py-1">
+            <h3 class="font-outfit text-lg font-bold text-[#F8F6FF]">Exclusión absoluta de criterio clínico o jurídico</h3>
+            <p class="mt-1.5">
+              El sistema automatizado <strong>no emite diagnósticos médicos</strong>, no interpreta estudios ni síntomas, no indica medicación ni tratamientos y <strong>no brinda asesoramiento ni dictámenes legales</strong>. Toda evaluación clínica, nutricional, terapéutica o jurídica corresponde de forma exclusiva al prestador matriculado.
+            </p>
+          </div>
+
+          <div class="border-l-2 border-amber-400/70 pl-5 py-1">
+            <h3 class="font-outfit text-lg font-bold text-[#F8F6FF]">Derivación obligatoria a emergencias (107 / 911)</h3>
+            <p class="mt-1.5">
+              Ante cualquier síntoma agudo, situación de riesgo vital o urgencia médica o legal expresada por un paciente, el flujo automatizado interrumpe la gestión ordinaria, indica comunicarse de inmediato con el servicio de emergencias médicas <strong>107 (SAME)</strong> o al <strong>911</strong> (o acudir a la guardia más cercana) y deriva el mensaje a <strong>contacto humano directo</strong> con el prestador o su equipo designado.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section id="responsabilidad" class="scroll-mt-24 rounded-2xl border border-[#4928C2]/30 bg-[#0B0D12] p-7 sm:p-8">
-        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">6. Limitación razonable de responsabilidad</h2>
+        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">8. Limitación razonable de responsabilidad</h2>
         <p class="mt-3 text-base leading-relaxed text-[#E3D9FC]/85">
           El prestador es el único responsable de la veracidad de su matrícula profesional, especialidades declaradas, aranceles y la prestación médica, terapéutica, nutricional o jurídica brindada a sus pacientes o clientes. NexoBow no responde por interrupciones ajenas originadas en plataformas de terceros (Meta/WhatsApp, Google, registradores de dominios o proveedores de conectividad), aunque brinda soporte técnico diligente para restablecer la operatividad a la brevedad.
         </p>
       </section>
 
       <section id="jurisdiccion" class="scroll-mt-24 rounded-2xl border border-[#4928C2]/30 bg-[#0B0D12] p-7 sm:p-8">
-        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">7. Legislación aplicable y jurisdicción</h2>
+        <h2 class="font-outfit text-2xl font-bold text-[#F8F6FF]">9. Legislación aplicable y jurisdicción</h2>
         <p class="mt-3 text-base leading-relaxed text-[#E3D9FC]/85">
           Estos Términos y Condiciones se rigen íntegramente por las leyes de la <strong>República Argentina</strong>. Para cualquier controversia derivada de su interpretación o ejecución, las partes se someten a la jurisdicción de los tribunales ordinarios competentes de la <strong>Ciudad Autónoma de Buenos Aires (CABA)</strong> o de la <strong>Provincia de Buenos Aires</strong>, según corresponda conforme al domicilio legal aplicable.
         </p>

@@ -5,6 +5,9 @@ export const SITE = {
   email: "juanma@nexobow.site",
   phone: "+54 9 3489 53-6088",
   phoneRaw: "5493489536088",
+  legalTaxId: "", // Opcional mientras el alta ante ARCA está en curso; sin CUIT ficticio
+  legalFiscalCondition: "", // Opcional (ej.: "Monotributista") una vez completado el trámite ante ARCA
+  legalAddress: "Campana, Provincia de Buenos Aires, República Argentina",
   whatsappUrl:
     "https://wa.me/5493489536088?text=Hola%20Juanma!%20Vi%20la%20web%20de%20NexoBow%20y%20quiero%20hacerte%20una%20consulta.",
   bookingUrl:

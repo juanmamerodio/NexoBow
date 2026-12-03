@@ -4,7 +4,7 @@
 
 **Blocked by:** 67: Aceleración de Suite TDD (`<60s`), Helpers Compartidos & CI Guardrails (secuencia acelerada `#63 → #64 → #67 → #65 → #66`).
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Archivos a Crear o Modificar
 
@@ -22,9 +22,9 @@
 
 ## Acceptance Criteria
 
-- [ ] **[RED]** Agregar aserciones en `tests/legal-seo-cookies.test.mjs` verificando las secciones `#transferencia-internacional`, `#anexo-dpa` y la cláusula de no-diagnóstico (`107`/`911`); confirmar fallo antes de editar.
-- [ ] **[GREEN]** Actualizar `web/src/config.ts`, `web/src/pages/terminos.astro` y `web/src/pages/privacidad.astro` preservando diseño Soft-Obsidian, semántica accesible y `0 JS` de negocio.
-- [ ] **[VERIFY]** Ejecutar `node --test tests/legal-seo-cookies.test.mjs tests/copy-humanization.test.mjs` y `node scripts/audit-site.mjs web`.
+- [x] **[RED]** Agregar aserciones en `tests/legal-seo-cookies.test.mjs` verificando las secciones `#transferencia-internacional`, `#anexo-dpa` y la cláusula de no-diagnóstico (`107`/`911`); confirmar fallo antes de editar.
+- [x] **[GREEN]** Actualizar `web/src/config.ts`, `web/src/pages/terminos.astro` y `web/src/pages/privacidad.astro` preservando diseño Soft-Obsidian, semántica accesible y `0 JS` de negocio.
+- [x] **[VERIFY]** Ejecutar `node --test tests/legal-seo-cookies.test.mjs tests/copy-humanization.test.mjs` y `node scripts/audit-site.mjs web`.
 
 ## Comando de Validación Exacto
 
