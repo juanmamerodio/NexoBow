@@ -70,6 +70,7 @@ export interface LeadMetadata {
     is_hot_lead: boolean;
   };
   audio_script_35s: string;
+  custom_description?: string;
   terms_accepted: boolean;
   terms_accepted_at: string | null;
   terms_version: string | null;
@@ -549,10 +550,11 @@ export function buildVoseoWhatsAppMessage(
     );
   }
 
-  // Modo "initial" (Gate 0: zona + rating/Maps + preview 10x + Orden de consultas y turnos confirmados + mención sutil a Zoho si fue enviado)
+  // Modo "initial" (Gate 0: zona + rating/Maps + descripción personalizada + preview + Caso Fundador 50% OFF + Zoho si fue enviado)
   const mapsRef = meta.rating
     ? ` (${meta.rating}★${meta.reviews_count > 0 ? ` · ${meta.reviews_count} reseñas en Google Maps` : " en Google Maps"})`
     : "";
+  const personalNote = String(meta.custom_description ?? "").trim();
   const bucketHook =
     meta.website_bucket === "cubeta_b"
       ? "Vi que hoy tu web actual no tiene un embudo directo a WhatsApp y podés estar perdiendo consultas rápidas."
@@ -564,9 +566,11 @@ export function buildVoseoWhatsAppMessage(
 
   return (
     `Hola ${name}! Soy Juanma de NexoBow. Estuve viendo el perfil de ${placeNoun} en ${city}${mapsRef}. ` +
-    `${bucketHook} Te armé una muestra 10x enfocada en orden de consultas y turnos confirmados para filtrar interesados ` +
-    `y confirmar turnos directo por WhatsApp: ${demoUrl}${zohoMention} ` +
-    `La tenés reservada 7 días — ¿querés que te mande un audio corto de 35s contándote cómo funcionaría para ${placeNoun}?`
+    `${personalNote ? `${personalNote} ` : ""}` +
+    `${bucketHook} Te armé una muestra en vivo enfocada en orden de consultas y turnos confirmados para filtrar interesados ` +
+    `y coordinar turnos directo por WhatsApp: ${demoUrl}${zohoMention} ` +
+    `Estoy abriendo 3 lugares de Caso Fundador en el rubro al 50% ($95.000 ARS único, $0/mes el primer año) a cambio de poder mostrar el resultado si quedás conforme, y recién abonás si aprobás cómo queda. ` +
+    `La tenés reservada 7 días — si te sirve, lo charlamos sin compromiso.`
   );
 }
 
@@ -2713,6 +2717,19 @@ const LeadDrawer: React.FC<LeadDrawerProps> = ({
                 {tab.label}
               </button>
             ))}
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-mono uppercase text-zinc-400 font-bold">
+              Descripción personalizada del prospecto (reciprocidad en Inicial)
+            </label>
+            <textarea
+              rows={2}
+              value={currentMeta.custom_description || ""}
+              onChange={(e) => handleMetaChange("custom_description", e.target.value)}
+              placeholder="Ej: Me llamó la atención lo bien que explican los tratamientos de implantes en sus reseñas..."
+              className="w-full py-1.5 px-2.5 rounded-lg text-[11px] bg-zinc-950 border border-zinc-800 text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500 resize-none"
+            />
           </div>
 
           <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-200 leading-relaxed whitespace-pre-wrap">
